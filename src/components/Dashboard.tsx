@@ -13,6 +13,8 @@ import { MetricStats } from "./MetricStats";
 import { MetricAlerts } from "./MetricAlerts";
 import { AlertHistory } from "./AlertHistory";
 import { useMetricAlertNotifier } from "@/hooks/use-metric-alert-notifier";
+import { ReadinessCard } from "./ReadinessCard";
+import { InjuryRiskAlert } from "./InjuryRiskAlert";
 
 
 import { PersonalAdvice } from "./PersonalAdvice";
@@ -75,6 +77,10 @@ export const Dashboard = () => {
       <Motivation />
 
       <CoachBrief />
+
+      <ReadinessCard />
+
+      <InjuryRiskAlert />
 
       <ProgressCompare />
 

@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Trophy, Plus, X, Dumbbell, Apple, Moon, StretchHorizontal, AlertTriangle, Flame } from "lucide-react";
+import { MultiSportBalance } from "@/components/MultiSportBalance";
 
 const LEVELS: { value: SportPractice["level"]; label: string }[] = [
   { value: "beginner", label: "Beginner" },
@@ -138,6 +139,7 @@ export const Sports = () => {
         </Card>
       ) : (
         <div className="space-y-5">
+          <MultiSportBalance />
           {mySports.map(({ practice, info }) => (
             info
               ? <SportAdviceCard key={practice.sportId} practice={practice} info={info} onRemove={() => removeSport(practice.sportId)} />
