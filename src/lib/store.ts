@@ -10,7 +10,6 @@ export type Sex = "male" | "female";
 export interface UserAuth {
   username: string;
   email: string;
-  passwordHash?: string; // Note: In production, never store plain passwords
   createdAt: string;
   lastLogin?: string;
 }
@@ -634,21 +633,19 @@ function isStoreBackup(data: unknown): data is Partial<Store> {
 }
 
 
-// btoa() only accepts Latin-1; encode as UTF-8 first so passwords with
-// emoji or non-Latin characters don't throw. ASCII output is unchanged.
-function encodePassword(password: string): string {
-  const bytes = new TextEncoder().encode(password);
-  let bin = "";
-  bytes.forEach((b) => (bin += String.fromCharCode(b)));
-  return btoa(bin);
-}
-
 function read(): Store {
   if (typeof window === "undefined") return defaultStore;
   try {
     const raw = localStorage.getItem(KEY);
     if (!raw) return defaultStore;
-    return { ...defaultStore, ...JSON.parse(raw) };
+    const parsed = JSON.parse(raw);
+    // Remove any password hash saved by earlier versions of the app.
+    if (parsed?.user && "passwordHash" in parsed.user) {
+      const { passwordHash: _legacy, ...user } = parsed.user;
+      parsed.user = user;
+      localStorage.setItem(KEY, JSON.stringify({ ...defaultStore, ...parsed }));
+    }
+    return { ...defaultStore, ...parsed };
   } catch {
     return defaultStore;
   }
@@ -817,28 +814,18 @@ export function useStore() {
     reset: () => write(defaultStore),
 
     // User Authentication
-    registerUser: (username: string, email: string, password: string) => {
+    // Passwords are never written to localStorage. Without a server, nothing
+    // local could verify a password later, so login is not offered here.
+    registerUser: (username: string, email: string) => {
       const s = read();
-      const passwordHash = encodePassword(password); // Simple encoding (not secure for production)
       const user: UserAuth = {
         username,
         email,
-        passwordHash,
         createdAt: new Date().toISOString(),
         lastLogin: new Date().toISOString(),
       };
       write({ ...s, user });
       return user;
-    },
-    loginUser: (username: string, password: string) => {
-      const s = read();
-      const passwordHash = encodePassword(password);
-      if (s.user?.username === username && s.user?.passwordHash === passwordHash) {
-        const updated = { ...s, user: { ...s.user, lastLogin: new Date().toISOString() } };
-        write(updated);
-        return true;
-      }
-      return false;
     },
     logoutUser: () => {
       const s = read();

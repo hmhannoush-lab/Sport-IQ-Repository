@@ -25,6 +25,30 @@ export interface FirebaseUser {
 
 const errorMessage = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
+/** Turn a Firebase Auth error into a message a user can act on. */
+export const describeAuthError = (error: unknown): string => {
+  const code = (error as { code?: string } | null)?.code ?? "";
+  switch (code) {
+    case "auth/email-already-in-use":
+      return "An account with this email already exists. Try signing in instead.";
+    case "auth/invalid-credential":
+    case "auth/wrong-password":
+    case "auth/user-not-found":
+    case "auth/invalid-login-credentials":
+      return "Email or password is incorrect.";
+    case "auth/invalid-email":
+      return "That email address isn't valid.";
+    case "auth/weak-password":
+      return "Password must be at least 6 characters.";
+    case "auth/network-request-failed":
+      return "Network error. Check your connection and try again.";
+    case "auth/too-many-requests":
+      return "Too many attempts. Wait a few minutes and try again.";
+    default:
+      return "Something went wrong. Please try again.";
+  }
+};
+
 /**
  * Register a new user with Firebase Authentication
  */
@@ -51,7 +75,13 @@ export const registerWithFirebase = async (
       lastLogin: new Date().toISOString(),
     };
 
-    await setDoc(doc(firestore, "users", user.uid), firebaseUser);
+    // The Auth account already exists at this point, so a failed profile write
+    // must not fail registration (the user could not retry: the email is taken).
+    try {
+      await setDoc(doc(firestore, "users", user.uid), firebaseUser);
+    } catch (cloudError: unknown) {
+      console.warn("Could not save Firebase profile:", errorMessage(cloudError));
+    }
     console.log("✅ User registered in Firebase");
     return firebaseUser;
   } catch (error: unknown) {
@@ -77,15 +107,16 @@ export const signInWithFirebase = async (
     const user = userCredential.user;
 
     // Update last login
+    // The sign-in already succeeded; a profile read/write problem must not fail it.
     const lastLogin = new Date().toISOString();
-    if (user.uid) {
+    let stored: Partial<FirebaseUser> | null = null;
+    try {
       await updateDoc(doc(firestore, "users", user.uid), { lastLogin });
+      const snap = await getDoc(doc(firestore, "users", user.uid));
+      stored = snap.exists() ? (snap.data() as Partial<FirebaseUser>) : null;
+    } catch (cloudError: unknown) {
+      console.warn("Could not read Firebase profile:", errorMessage(cloudError));
     }
-
-    // Use the profile saved at registration; fall back to the email prefix
-    // only if the profile document is missing.
-    const snap = user.uid ? await getDoc(doc(firestore, "users", user.uid)) : null;
-    const stored = snap?.exists() ? (snap.data() as Partial<FirebaseUser>) : null;
 
     console.log("✅ User signed in with Firebase");
     return {

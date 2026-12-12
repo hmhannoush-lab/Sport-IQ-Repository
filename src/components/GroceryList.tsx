@@ -12,7 +12,7 @@ import { toast } from "sonner";
 export const GroceryList = () => {
   const { store } = useStore();
   const profile = store.profile!;
-  const allergies = store.healthBaseline?.allergies ?? [];
+  const allergies = useMemo(() => store.healthBaseline?.allergies ?? [], [store.healthBaseline?.allergies]);
   const [days, setDays] = useState(1);
   const [checked, setChecked] = useState<Record<string, boolean>>({});
 

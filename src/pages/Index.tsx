@@ -13,7 +13,7 @@ import { InjuryPreventionDetail } from "@/components/InjuryPreventionDetail";
 import { Insights } from "@/components/Insights";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Leaf, LayoutDashboard, Salad, HeartPulse, Dumbbell, RotateCcw, BookOpen, Volleyball, Sparkles, Users, Menu, Check, LineChart, Shield } from "lucide-react";
+import { Leaf, LayoutDashboard, Salad, HeartPulse, Dumbbell, RotateCcw, BookOpen, Volleyball, Sparkles, Users, Menu, Check, LineChart, Shield, Dna, Brain, Moon, Pill, Target, TrendingUp, Zap, MapPin, Share2, Heart, Gauge, Compass, Trello, Mic, Leaf as LeafIcon, Award, Map, Tv, Lightbulb, AlertTriangle, Users as UsersIcon } from "lucide-react";
 import { VitalLogo } from "@/components/VitalLogo";
 import { Roadmap } from "@/components/Roadmap";
 import { Settings } from "@/components/Settings";
@@ -22,17 +22,63 @@ import { AvatarEditor } from "@/components/AvatarEditor";
 import { useT } from "@/lib/i18n";
 import { useMorningReminder } from "@/hooks/use-morning-reminder";
 
-type Tab = "dashboard" | "insights" | "coach" | "diet" | "fatigue" | "workouts" | "sports" | "prevention" | "friends" | "sources";
+// Core components
+import { GeneticCoaching } from "@/components/GeneticCoaching";
+import { PostWorkoutDebrief } from "@/components/PostWorkoutDebrief";
+import { MentalPerformanceTracker } from "@/components/MentalPerformanceTracker";
+import { SleepQualityTracker } from "@/components/SleepQualityTracker";
+import { SupplementInteractionChecker } from "@/components/SupplementInteractionChecker";
+import { SkillProgressionTracker } from "@/components/SkillProgressionTracker";
+import { FatigueTrendingPredictor } from "@/components/FatigueTrendingPredictor";
+import { CarbonScoreTracker } from "@/components/CarbonScoreTracker";
+import { LiveCompetitionDashboard } from "@/components/LiveCompetitionDashboard";
 
-const TABS: { id: Tab; label: string; icon: typeof Leaf }[] = [
+// Feature components
+import {
+  ScoutingReportGenerator, LocalAthleteHub, VerifiedAchievementShare, SportHRZonesCalculator,
+  PacingStrategyGenerator, TournamentBracketPredictor, AudioCoachingDuringWorkouts,
+  TalentIdentificationScore, ScholarshipsFinderApp, WeatherPerformancePredictor,
+  NutritionPerformanceAnalysis, VideoFormAnalyzer, GoalWorkoutMapper, RecoveryPrescriptionComponent,
+  PredictiveInjuryRisk, TeamLineupOptimizer, MicronutrientTiming
+} from "@/components/AllFeatures";
+import { VideoFormAnalyzerFull } from "@/components/VideoFormAnalyzerFull";
+import { GoalWorkoutMapperFull } from "@/components/GoalWorkoutMapperFull";
+import { FeaturesHub } from "@/components/FeaturesHub";
+
+type Tab = "dashboard" | "insights" | "coach" | "diet" | "fatigue" | "workouts" | "sports" | "prevention" | "friends" | "sources" | "features-hub" | "mental" | "sleep" | "skills" | "carbon" | "live-competition" | "achievements";
+
+// Core tabs (always visible)
+const CORE_TABS: { id: Tab; label: string; icon: typeof Leaf }[] = [
   { id: "dashboard", label: "Today", icon: LayoutDashboard },
   { id: "insights", label: "Insights", icon: LineChart },
   { id: "coach", label: "Coach", icon: Sparkles },
+];
+
+// Training tabs
+const TRAINING_TABS: { id: Tab; label: string; icon: typeof Leaf }[] = [
   { id: "diet", label: "Diet", icon: Salad },
   { id: "fatigue", label: "Recovery", icon: HeartPulse },
   { id: "workouts", label: "Workouts", icon: Dumbbell },
   { id: "sports", label: "Sports", icon: Volleyball },
   { id: "prevention", label: "Prevention", icon: Shield },
+];
+
+// Best features (curated)
+const BEST_FEATURES: { id: Tab; label: string; icon: typeof Leaf }[] = [
+  { id: "mental", label: "Mental", icon: Brain },
+  { id: "sleep", label: "Sleep", icon: Moon },
+  { id: "skills", label: "Skills", icon: Target },
+  { id: "carbon", label: "Carbon", icon: LeafIcon },
+  { id: "live-competition", label: "Live", icon: Zap },
+  { id: "achievements", label: "Achievements", icon: Share2 },
+];
+
+// All tabs combined (simplified)
+const TABS: { id: Tab; label: string; icon: typeof Leaf }[] = [
+  ...CORE_TABS,
+  ...TRAINING_TABS,
+  ...BEST_FEATURES,
+  { id: "features-hub", label: "✨ All Features", icon: Sparkles },
   { id: "friends", label: "Friends", icon: Users },
   { id: "sources", label: "Sources", icon: BookOpen },
 ];
@@ -52,29 +98,77 @@ const PageMenu = ({ tab, setTab }: { tab: Tab; setTab: (t: Tab) => void }) => {
           <span className="hidden sm:inline">{t("Pages")}</span>
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-64 p-3 rounded-2xl">
-        <div className="grid grid-cols-1 gap-1">
-          {TABS.map((tb) => {
-            const Icon = tb.icon;
-            const active = tab === tb.id;
-            return (
-              <button
-                key={tb.id}
-                onClick={() => setTab(tb.id)}
-                className={`flex items-center justify-between px-3 py-2 rounded-xl border transition-zen text-sm ${
-                  active
-                    ? "border-primary bg-primary-soft/50 ring-1 ring-primary"
-                    : "border-border/60 hover:border-primary/40 hover:bg-muted/40"
-                }`}
-              >
-                <span className="flex items-center gap-2.5">
-                  <Icon className="h-4 w-4" />
-                  <span className="font-medium">{t(tb.label)}</span>
-                </span>
-                {active && <Check className="h-4 w-4 text-primary" />}
-              </button>
-            );
-          })}
+      <PopoverContent align="end" className="w-72 p-3 rounded-2xl">
+        <div className="space-y-3">
+          {/* Core Tabs */}
+          <div className="grid grid-cols-1 gap-1">
+            {CORE_TABS.concat(TRAINING_TABS).concat(BEST_FEATURES).map((tb) => {
+              const Icon = tb.icon;
+              const active = tab === tb.id;
+              return (
+                <button
+                  key={tb.id}
+                  onClick={() => setTab(tb.id)}
+                  className={`flex items-center justify-between px-3 py-2 rounded-lg border transition-zen text-sm ${
+                    active
+                      ? "border-primary bg-primary-soft/50 ring-1 ring-primary"
+                      : "border-border/60 hover:border-primary/40 hover:bg-muted/40"
+                  }`}
+                >
+                  <span className="flex items-center gap-2.5">
+                    <Icon className="h-4 w-4" />
+                    <span className="font-medium">{tb.label}</span>
+                  </span>
+                  {active && <Check className="h-4 w-4 text-primary" />}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="border-t border-border/50 pt-3">
+            {/* Features Hub */}
+            <button
+              onClick={() => setTab("features-hub")}
+              className={`w-full flex items-center justify-between px-3 py-2 rounded-lg border transition-zen text-sm ${
+                tab === "features-hub"
+                  ? "border-primary bg-primary-soft/50 ring-1 ring-primary"
+                  : "border-border/60 hover:border-primary/40 hover:bg-muted/40"
+              }`}
+            >
+              <span className="flex items-center gap-2.5">
+                <Sparkles className="h-4 w-4" />
+                <span className="font-medium">✨ All Features (28)</span>
+              </span>
+              {tab === "features-hub" && <Check className="h-4 w-4 text-primary" />}
+            </button>
+          </div>
+
+          <div className="border-t border-border/50 pt-3 grid grid-cols-1 gap-1">
+            {[
+              { id: "friends", label: "Friends", icon: Users },
+              { id: "sources", label: "Sources", icon: BookOpen },
+            ].map((tb) => {
+              const Icon = tb.icon;
+              const active = tab === tb.id;
+              return (
+                <button
+                  key={tb.id}
+                  onClick={() => setTab(tb.id as Tab)}
+                  className={`flex items-center justify-between px-3 py-2 rounded-lg border transition-zen text-sm ${
+                    active
+                      ? "border-primary bg-primary-soft/50 ring-1 ring-primary"
+                      : "border-border/60 hover:border-primary/40 hover:bg-muted/40"
+                  }`}
+                >
+                  <span className="flex items-center gap-2.5">
+                    <Icon className="h-4 w-4" />
+                    <span className="font-medium">{tb.label}</span>
+                  </span>
+                  {active && <Check className="h-4 w-4 text-primary" />}
+                </button>
+              );
+            })}
+          </div>
         </div>
       </PopoverContent>
     </Popover>
@@ -164,6 +258,7 @@ const Index = () => {
       </header>
 
       <main className="relative max-w-5xl mx-auto px-4 sm:px-6 py-6 sm:py-10 pb-32 sm:pb-10">
+        {/* Core tabs */}
         {tab === "dashboard" && <Dashboard />}
         {tab === "insights" && <Insights />}
         {tab === "coach" && <CoachBrief />}
@@ -174,6 +269,17 @@ const Index = () => {
         {tab === "prevention" && <InjuryPreventionDetail />}
         {tab === "friends" && <Friends />}
         {tab === "sources" && <EvidenceSources />}
+
+        {/* FEATURES HUB */}
+        {tab === "features-hub" && <FeaturesHub />}
+
+        {/* BEST FEATURES - Simplified */}
+        {tab === "mental" && <div className="space-y-6"><MentalPerformanceTracker /></div>}
+        {tab === "sleep" && <div className="space-y-6"><SleepQualityTracker /></div>}
+        {tab === "skills" && <div className="space-y-6"><SkillProgressionTracker /></div>}
+        {tab === "carbon" && <div className="space-y-6"><CarbonScoreTracker /></div>}
+        {tab === "live-competition" && <div className="space-y-6"><LiveCompetitionDashboard /></div>}
+        {tab === "achievements" && <div className="space-y-6"><VerifiedAchievementShare /></div>}
       </main>
 
     </div>

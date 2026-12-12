@@ -1,4 +1,4 @@
-import { Workout, SportPractice } from "./store";
+import { Workout, SportPractice, localDateKey } from "./store";
 
 export interface SportLoad {
   sportId: string;
@@ -33,7 +33,7 @@ export function analyzeMultiSportLoad(
     };
   }
 
-  const last7Days = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString().split("T")[0];
+  const last7Days = localDateKey(new Date(Date.now() - 7 * 24 * 60 * 60 * 1000));
   const recentWorkouts = workouts.filter((w) => w.date >= last7Days);
 
   const sportLoads = sports.map((sport) => {

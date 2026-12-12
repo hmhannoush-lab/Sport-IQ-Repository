@@ -1,6 +1,8 @@
 import { useMemo, useState } from "react";
 import { Profile, SportPractice, HealthBaseline, Preferences, useStore, defaultPreferences, UserAuth } from "@/lib/store";
 import { toast } from "sonner";
+import { isFirebaseConfigured } from "@/lib/firebase";
+import { registerWithFirebase, signInWithFirebase, describeAuthError } from "@/lib/firebaseService";
 import { compressImage } from "@/lib/image";
 import { cmToFtIn, ftInToCm, displayWater, displayWeight, kgFrom, mlFrom } from "@/lib/units";
 import { ALLERGENS } from "@/lib/allergies";
@@ -39,6 +41,8 @@ export const Onboarding = ({ onClose }: { onClose?: () => void } = {}) => {
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [authError, setAuthError] = useState("");
+  const [authMode, setAuthMode] = useState<"signup" | "signin">("signup");
+  const [authBusy, setAuthBusy] = useState(false);
 
   const [profile, setProfile] = useState<Profile>(store.profile ?? {
     name: "", age: 30, sex: "female", heightCm: 170, weightKg: 68,
@@ -90,39 +94,79 @@ export const Onboarding = ({ onClose }: { onClose?: () => void } = {}) => {
   };
 
   const canNext = () => {
-    if (step.id === "auth") return username.trim().length > 0 && email.includes("@") && password.length >= 6 && password === confirmPassword;
+    if (step.id === "auth") {
+      if (authBusy || !email.includes("@")) return false;
+      if (authMode === "signin") return password.length > 0;
+      return username.trim().length > 0 && password.length >= 6 && password === confirmPassword;
+    }
     if (step.id === "profile") return profile.name.trim().length > 0;
     if (step.id === "prefs") return disclaimerAccepted;
     return true;
   };
 
-  const validateAuth = () => {
+  // Creates or signs into the Firebase Auth account. The password is sent to
+  // Firebase only and is never written to localStorage.
+  const handleAuth = async () => {
     setAuthError("");
-    if (!username.trim()) {
-      setAuthError("Username is required");
-      return false;
-    }
     if (!email.includes("@")) {
       setAuthError("Valid email is required");
-      return false;
+      return;
     }
-    if (password.length < 6) {
-      setAuthError("Password must be at least 6 characters");
-      return false;
+    if (authMode === "signup") {
+      if (!username.trim()) {
+        setAuthError("Username is required");
+        return;
+      }
+      if (password.length < 6) {
+        setAuthError("Password must be at least 6 characters");
+        return;
+      }
+      if (password !== confirmPassword) {
+        setAuthError("Passwords do not match");
+        return;
+      }
+    } else if (!password) {
+      setAuthError("Enter your password");
+      return;
     }
-    if (password !== confirmPassword) {
-      setAuthError("Passwords do not match");
-      return false;
+
+    if (!isFirebaseConfigured()) {
+      setAuthError("Accounts are unavailable in this build because Firebase is not configured.");
+      return;
     }
-    return true;
+
+    setAuthBusy(true);
+    try {
+      if (authMode === "signup") {
+        const account = await registerWithFirebase(username.trim(), email.trim(), password);
+        if (!account) {
+          setAuthError("Accounts are unavailable in this build because Firebase is not configured.");
+          return;
+        }
+        registerUser(account.username, account.email);
+        toast.success("Account created! 🎉");
+      } else {
+        const account = await signInWithFirebase(email.trim(), password);
+        if (!account) {
+          setAuthError("Accounts are unavailable in this build because Firebase is not configured.");
+          return;
+        }
+        registerUser(account.username, account.email);
+        toast.success("Signed in");
+      }
+      setPassword("");
+      setConfirmPassword("");
+      setStepIdx(stepIdx + 1);
+    } catch (error: unknown) {
+      setAuthError(describeAuthError(error));
+    } finally {
+      setAuthBusy(false);
+    }
   };
 
   const next = () => {
     if (step.id === "auth") {
-      if (!validateAuth()) return;
-      registerUser(username, email, password);
-      toast.success("Account created! 🎉");
-      setStepIdx(stepIdx + 1);
+      void handleAuth();
       return;
     }
 
@@ -166,19 +210,21 @@ export const Onboarding = ({ onClose }: { onClose?: () => void } = {}) => {
         <div className="space-y-5 min-h-[320px]">
           {step.id === "auth" && (
             <>
-              <div className="space-y-2">
-                <Label htmlFor="username">Username</Label>
-                <Input
-                  id="username"
-                  value={username}
-                  onChange={(e) => {
-                    setUsername(e.target.value);
-                    setAuthError("");
-                  }}
-                  placeholder="Choose a username"
-                  className="border-border"
-                />
-              </div>
+              {authMode === "signup" && (
+                <div className="space-y-2">
+                  <Label htmlFor="username">Username</Label>
+                  <Input
+                    id="username"
+                    value={username}
+                    onChange={(e) => {
+                      setUsername(e.target.value);
+                      setAuthError("");
+                    }}
+                    placeholder="Choose a username"
+                    className="border-border"
+                  />
+                </div>
+              )}
               <div className="space-y-2">
                 <Label htmlFor="email">Email</Label>
                 <Input
@@ -207,27 +253,42 @@ export const Onboarding = ({ onClose }: { onClose?: () => void } = {}) => {
                   className="border-border"
                 />
               </div>
-              <div className="space-y-2">
-                <Label htmlFor="confirm-password">Confirm Password</Label>
-                <Input
-                  id="confirm-password"
-                  type="password"
-                  value={confirmPassword}
-                  onChange={(e) => {
-                    setConfirmPassword(e.target.value);
-                    setAuthError("");
-                  }}
-                  placeholder="Confirm your password"
-                  className="border-border"
-                />
-              </div>
+              {authMode === "signup" && (
+                <div className="space-y-2">
+                  <Label htmlFor="confirm-password">Confirm Password</Label>
+                  <Input
+                    id="confirm-password"
+                    type="password"
+                    value={confirmPassword}
+                    onChange={(e) => {
+                      setConfirmPassword(e.target.value);
+                      setAuthError("");
+                    }}
+                    placeholder="Confirm your password"
+                    className="border-border"
+                  />
+                </div>
+              )}
               {authError && (
                 <div className="p-3 bg-red-50 dark:bg-red-950/20 border border-red-200 dark:border-red-800 rounded-lg">
                   <p className="text-sm text-red-700 dark:text-red-400">{authError}</p>
                 </div>
               )}
+              <button
+                type="button"
+                className="text-sm text-primary underline-offset-4 hover:underline"
+                onClick={() => {
+                  setAuthMode(authMode === "signup" ? "signin" : "signup");
+                  setAuthError("");
+                }}
+              >
+                {authMode === "signup" ? "Already have an account? Sign in" : "New here? Create an account"}
+              </button>
               <div className="p-3 bg-blue-50 dark:bg-blue-950/20 border border-blue-200 dark:border-blue-800 rounded-lg">
-                <p className="text-xs text-blue-700 dark:text-blue-400">Your account is stored only on this device, in this browser. Password protection here is basic and is not suitable for sensitive accounts.</p>
+                <p className="text-xs text-blue-700 dark:text-blue-400">
+                  Sign-in is handled by Firebase Authentication. Your password is never stored on this device.
+                  Your training data stays on this device.
+                </p>
               </div>
             </>
           )}
@@ -746,7 +807,9 @@ export const Onboarding = ({ onClose }: { onClose?: () => void } = {}) => {
             ))}
           </div>
           <Button onClick={next} disabled={!canNext()} className="bg-sage text-primary-foreground hover:opacity-90 shadow-glow">
-            {stepIdx === STEPS.length - 1 ? (<>Finish <Check className="h-4 w-4 ml-1" /></>) : (<>Next <ArrowRight className="h-4 w-4 ml-1" /></>)}
+            {step.id === "auth" ? (
+              authBusy ? "Working…" : authMode === "signup" ? "Create account" : "Sign in"
+            ) : stepIdx === STEPS.length - 1 ? (<>Finish <Check className="h-4 w-4 ml-1" /></>) : (<>Next <ArrowRight className="h-4 w-4 ml-1" /></>)}
           </Button>
         </div>
       </Card>

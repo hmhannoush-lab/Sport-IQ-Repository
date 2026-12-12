@@ -21,7 +21,7 @@ export const AlertHistory = () => {
   const [expanded, setExpanded] = useState<string | null>(null);
   const [showAll, setShowAll] = useState(false);
 
-  const history = store.alertHistory ?? [];
+  const history = useMemo(() => store.alertHistory ?? [], [store.alertHistory]);
 
   const filtered = useMemo(
     () => (filter === "all" ? history : history.filter((e) => e.key === filter)),
