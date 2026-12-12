@@ -7,6 +7,13 @@ export interface InjuryRisk {
   recommendations: string[];
 }
 
+interface RiskScores {
+  overtraining: number;
+  poorRecovery: number;
+  compensationPattern: number;
+  volumeSpike: number;
+}
+
 export interface PredictedInjury {
   area: string;
   riskPercentage: number;
@@ -108,7 +115,7 @@ function analyzeVolumeSpike(workouts: Workout[]): number {
 }
 
 function generatePredictions(
-  risks: { overtraining: number; poorRecovery: number; compensationPattern: number; volumeSpike: number },
+  risks: RiskScores,
   soreness: string[]
 ): PredictedInjury[] {
   const predictions: PredictedInjury[] = [];
@@ -152,7 +159,7 @@ function generatePredictions(
   return predictions.sort((a, b) => b.riskPercentage - a.riskPercentage);
 }
 
-function calculateOverallRisk(risks: { overtraining: number; poorRecovery: number; compensationPattern: number; volumeSpike: number }): number {
+function calculateOverallRisk(risks: RiskScores): number {
   return Math.round((risks.overtraining * 0.4 + risks.poorRecovery * 0.3 + risks.compensationPattern * 0.2 + risks.volumeSpike * 0.1));
 }
 
@@ -163,7 +170,7 @@ function getRiskLevel(overall: number): "low" | "moderate" | "high" | "critical"
   return "low";
 }
 
-function generateRecommendations(overall: number, predictions: PredictedInjury[], risks: any): string[] {
+function generateRecommendations(overall: number, predictions: PredictedInjury[], risks: RiskScores): string[] {
   const recs: string[] = [];
 
   if (overall >= 70) {

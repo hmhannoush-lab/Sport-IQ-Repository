@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
-import { Profile, SportPractice, HealthBaseline, Preferences, useStore, defaultPreferences } from "@/lib/store";
+import { Profile, SportPractice, HealthBaseline, Preferences, useStore, defaultPreferences, UserAuth } from "@/lib/store";
+import { toast } from "sonner";
 import { compressImage } from "@/lib/image";
 import { cmToFtIn, ftInToCm, displayWater, displayWeight, kgFrom, mlFrom } from "@/lib/units";
 import { ALLERGENS } from "@/lib/allergies";
@@ -19,8 +20,9 @@ import { Leaf, ArrowLeft, ArrowRight, Check, Search, X } from "lucide-react";
 import { VitalLogo } from "@/components/VitalLogo";
 import heroImg from "@/assets/hero-wellness.jpg";
 
-type StepId = "profile" | "sports" | "health" | "prefs";
+type StepId = "auth" | "profile" | "sports" | "health" | "prefs";
 const STEPS: { id: StepId; title: string; subtitle: string }[] = [
+  { id: "auth", title: "Create account", subtitle: "Set up your Sports IQ account to get started." },
   { id: "profile", title: "About you", subtitle: "A few details to personalize your plan." },
   { id: "sports", title: "Sports & training", subtitle: "Pick what you practice — we'll tailor advice." },
   { id: "health", title: "Health baseline", subtitle: "Your starting point for recovery insights." },
@@ -28,8 +30,15 @@ const STEPS: { id: StepId; title: string; subtitle: string }[] = [
 ];
 
 export const Onboarding = ({ onClose }: { onClose?: () => void } = {}) => {
-  const { store, completeOnboarding } = useStore();
+  const { store, completeOnboarding, registerUser } = useStore();
   const [stepIdx, setStepIdx] = useState(0);
+
+  // Auth state
+  const [username, setUsername] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [authError, setAuthError] = useState("");
 
   const [profile, setProfile] = useState<Profile>(store.profile ?? {
     name: "", age: 30, sex: "female", heightCm: 170, weightKg: 68,
@@ -81,12 +90,42 @@ export const Onboarding = ({ onClose }: { onClose?: () => void } = {}) => {
   };
 
   const canNext = () => {
+    if (step.id === "auth") return username.trim().length > 0 && email.includes("@") && password.length >= 6 && password === confirmPassword;
     if (step.id === "profile") return profile.name.trim().length > 0;
     if (step.id === "prefs") return disclaimerAccepted;
     return true;
   };
 
+  const validateAuth = () => {
+    setAuthError("");
+    if (!username.trim()) {
+      setAuthError("Username is required");
+      return false;
+    }
+    if (!email.includes("@")) {
+      setAuthError("Valid email is required");
+      return false;
+    }
+    if (password.length < 6) {
+      setAuthError("Password must be at least 6 characters");
+      return false;
+    }
+    if (password !== confirmPassword) {
+      setAuthError("Passwords do not match");
+      return false;
+    }
+    return true;
+  };
+
   const next = () => {
+    if (step.id === "auth") {
+      if (!validateAuth()) return;
+      registerUser(username, email, password);
+      toast.success("Account created! 🎉");
+      setStepIdx(stepIdx + 1);
+      return;
+    }
+
     if (stepIdx < STEPS.length - 1) setStepIdx(stepIdx + 1);
     else {
       const nowIso = new Date().toISOString();
@@ -125,6 +164,73 @@ export const Onboarding = ({ onClose }: { onClose?: () => void } = {}) => {
         <p className="text-sm text-muted-foreground mb-8">{step.subtitle}</p>
 
         <div className="space-y-5 min-h-[320px]">
+          {step.id === "auth" && (
+            <>
+              <div className="space-y-2">
+                <Label htmlFor="username">Username</Label>
+                <Input
+                  id="username"
+                  value={username}
+                  onChange={(e) => {
+                    setUsername(e.target.value);
+                    setAuthError("");
+                  }}
+                  placeholder="Choose a username"
+                  className="border-border"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="email">Email</Label>
+                <Input
+                  id="email"
+                  type="email"
+                  value={email}
+                  onChange={(e) => {
+                    setEmail(e.target.value);
+                    setAuthError("");
+                  }}
+                  placeholder="your@email.com"
+                  className="border-border"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="password">Password</Label>
+                <Input
+                  id="password"
+                  type="password"
+                  value={password}
+                  onChange={(e) => {
+                    setPassword(e.target.value);
+                    setAuthError("");
+                  }}
+                  placeholder="At least 6 characters"
+                  className="border-border"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="confirm-password">Confirm Password</Label>
+                <Input
+                  id="confirm-password"
+                  type="password"
+                  value={confirmPassword}
+                  onChange={(e) => {
+                    setConfirmPassword(e.target.value);
+                    setAuthError("");
+                  }}
+                  placeholder="Confirm your password"
+                  className="border-border"
+                />
+              </div>
+              {authError && (
+                <div className="p-3 bg-red-50 dark:bg-red-950/20 border border-red-200 dark:border-red-800 rounded-lg">
+                  <p className="text-sm text-red-700 dark:text-red-400">{authError}</p>
+                </div>
+              )}
+              <div className="p-3 bg-blue-50 dark:bg-blue-950/20 border border-blue-200 dark:border-blue-800 rounded-lg">
+                <p className="text-xs text-blue-700 dark:text-blue-400">Your account is stored only on this device, in this browser. Password protection here is basic and is not suitable for sensitive accounts.</p>
+              </div>
+            </>
+          )}
           {step.id === "profile" && (
             <>
               <div className="space-y-2">

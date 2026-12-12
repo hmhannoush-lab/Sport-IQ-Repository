@@ -6,6 +6,15 @@ export type Diet = "omnivore" | "vegetarian" | "vegan" | "pescatarian";
 export type Goal = "lose" | "maintain" | "gain" | "performance";
 export type Sex = "male" | "female";
 
+// User Authentication
+export interface UserAuth {
+  username: string;
+  email: string;
+  passwordHash?: string; // Note: In production, never store plain passwords
+  createdAt: string;
+  lastLogin?: string;
+}
+
 export interface Profile {
   name: string;
   age: number;
@@ -157,7 +166,372 @@ export interface PersonalRecord {
 /** Time-based records improve when the number goes down. */
 export const lowerIsBetter = (unit: RecordUnit) => unit === "min" || unit === "s";
 
+// ===== NEW FEATURES DATA MODELS =====
+
+// Feature #1: AI-Powered Genetic Coaching
+export interface GeneticProfile {
+  actn3Genotype?: "CC" | "CT" | "TT"; // Power vs Endurance
+  vo2maxPotential?: "low" | "medium" | "high" | "elite";
+  injuryPredisposition?: Record<string, number>; // injury type -> risk %
+  muscleCompositionTendency?: "fast-twitch" | "balanced" | "slow-twitch";
+  metabolicType?: "fast" | "balanced" | "slow";
+  caffeineSensitivity?: "low" | "medium" | "high";
+  geneticReport?: string; // URL or text summary
+}
+
+// Feature #16: Sport-Specific Skill Progression Tracker
+export interface Skill {
+  id: string;
+  sportId: string;
+  name: string; // e.g., "3-Point Shooting %", "Pass Accuracy %"
+  category: string; // e.g., "Accuracy", "Speed", "Strength"
+  entries: SkillEntry[];
+}
+
+export interface SkillEntry {
+  date: string; // YYYY-MM-DD
+  value: number; // percentage or numeric value
+  notes?: string;
+}
+
+// Feature #10: Medication & Supplement Tracking
+export interface Supplement {
+  id: string;
+  name: string;
+  dosage: string; // e.g., "500mg"
+  frequency: string; // e.g., "once daily", "twice daily"
+  timingNote?: string; // e.g., "take with food"
+  startDate?: string; // ISO date
+  endDate?: string; // ISO date
+  purpose?: string; // e.g., "Recovery", "Energy", "Strength"
+  interactionRisks?: string[];
+}
+
+export interface Medication {
+  id: string;
+  name: string;
+  dosage: string;
+  frequency: string;
+  startDate?: string;
+  endDate?: string;
+  warnings?: string[];
+}
+
+export interface SupplementInteraction {
+  id1: string;
+  id2: string;
+  riskLevel: "low" | "medium" | "high" | "critical";
+  description: string;
+  mitigation?: string;
+}
+
+// Feature #7: Mental Performance & Cognitive Load Tracking
+export interface CognitiveLoadEntry {
+  date: string;
+  cognitiveLoad: number; // 1-10
+  stressLevel: number; // 1-10
+  focusQuality?: number; // 1-10
+  decisionMakingNotes?: string;
+  workloadType?: "competition" | "training" | "recovery" | "mixed";
+}
+
+// Feature #8: Sleep Quality & Dream Analysis
+export interface SleepEntry {
+  date: string;
+  duration: number; // hours
+  quality: number; // 1-10
+  remPercent?: number; // 0-100
+  deepSleepPercent?: number; // 0-100
+  lightSleepPercent?: number; // 0-100
+  awakenings?: number;
+  dreamQuality?: number; // 1-10
+  dreamNotes?: string;
+  timeToSleep?: number; // minutes
+  bedTime?: string; // HH:MM
+}
+
+// Feature #18: Weather-Optimized Performance
+export interface WeatherData {
+  date: string;
+  temperature: number; // celsius
+  humidity: number; // 0-100
+  windSpeed: number; // km/h
+  conditions: string; // "sunny", "rainy", "cloudy", etc.
+  uvIndex?: number;
+  pressure?: number;
+  workoutPerformance?: number; // 1-10 self-rating
+}
+
+// Feature #6: Video Form Analysis
+export interface VideoAnalysis {
+  id: string;
+  date: string;
+  exercise: string;
+  videoUrl?: string; // local or cloud
+  fileSize?: number;
+  poseEstimationData?: PoseFrame[];
+  formScore?: number; // 1-100
+  issues?: FormIssue[];
+  aiCoachingFeedback?: string;
+}
+
+export interface PoseFrame {
+  timestamp: number; // ms
+  keypoints: { [key: string]: { x: number; y: number; confidence: number } };
+}
+
+export interface FormIssue {
+  frame: number;
+  bodyPart: string;
+  issue: string; // e.g., "Knee valgus", "Excessive forward lean"
+  severity: "low" | "medium" | "high";
+  cue: string; // coaching cue to fix
+}
+
+// Feature #13: Competitor Analysis & Scouting
+export interface CompetitorProfile {
+  id: string;
+  name: string;
+  sport: string;
+  skill?: Record<string, number>; // skill name -> value
+  statsSnapshot?: Record<string, number>;
+  matchHistory?: CompetitorMatch[];
+  notes?: string;
+}
+
+export interface CompetitorMatch {
+  date: string;
+  opponent: string;
+  result: "win" | "loss" | "draw";
+  yourStats?: Record<string, number>;
+  opponentStats?: Record<string, number>;
+  notes?: string;
+}
+
+// Feature #19: Sport-Specific Heart Rate Zones
+export interface SportHRZones {
+  sportId: string;
+  zone1Max: number; // Recovery
+  zone2Max: number; // Endurance
+  zone3Max: number; // Tempo
+  zone4Max: number; // Threshold
+  zone5Max: number; // VO2Max
+  customNotes?: string;
+}
+
+// Feature #20: Pacing Strategy
+export interface PacingStrategy {
+  id: string;
+  eventType: string; // "5K", "10K", "Marathon", "1500m", etc.
+  distance?: number; // km or miles
+  duration?: number; // minutes
+  strategyType: "even" | "positive-split" | "negative-split" | "custom";
+  paceBreakdown?: PaceSegment[];
+  notes?: string;
+  createdAt: string;
+}
+
+export interface PaceSegment {
+  distancePercent: number; // 0-100
+  targetPace: string; // MM:SS per km or mile
+  notes?: string;
+}
+
+// Feature #17: Team Lineup Optimizer (for team sports)
+export interface TeamComposition {
+  id: string;
+  date: string;
+  sport: string;
+  athletes: { athleteId: string; position: string }[];
+  predictedWinProbability?: number; // 0-100
+  chemistry?: number; // 1-10
+  notes?: string;
+}
+
+// Feature #12: Real-Time Peer Comparison & Leaderboard
+export interface LeaderboardEntry {
+  athleteId: string;
+  athleteName: string;
+  sport: string;
+  currentlyTraining: boolean;
+  metric: string; // "distance", "pace", "power", "hr", etc.
+  value: number;
+  timestamp: string;
+  rank?: number;
+}
+
+// Feature #14: Hyperlocal Training Community
+export interface LocalAthleteProfile {
+  id: string;
+  name: string;
+  sport: string;
+  skill: "beginner" | "intermediate" | "advanced";
+  location: { lat: number; lng: number };
+  interests?: string[];
+  recentWorkouts?: string;
+  distance?: number; // km from user
+}
+
+// Feature #9: Nutrition-to-Performance Analysis
+export interface NutritionEntry {
+  date: string;
+  meals: MealLog[];
+  macros?: { protein: number; carbs: number; fat: number; calories: number };
+  workoutPerformance?: number; // 1-10
+  energyLevel?: number; // 1-10
+  recoveryQuality?: number; // 1-10
+  notes?: string;
+}
+
+export interface MealLog {
+  time: string;
+  description: string;
+  estimated_calories?: number;
+}
+
+// Feature #26: Carbon Score Tracking
+export interface CarbonScore {
+  date: string;
+  workoutDistance?: number; // km
+  workoutType: string;
+  transportMode?: "car" | "bike" | "run" | "gym"; // how to get there
+  co2Kg?: number; // calculated
+  travelCo2?: number; // transport carbon footprint
+}
+
+// Feature #28: Local Scholarships Finder
+export interface ScholarshipInfo {
+  id: string;
+  name: string;
+  university: string;
+  sport: string;
+  eligibilityCriteria?: string;
+  minimumStandards?: Record<string, number>;
+  deadline?: string;
+  url?: string;
+  matchScore?: number; // 0-100, how close user is to qualifying
+}
+
+// Feature #24: Tournament Bracket Predictor
+export interface TournamentParticipant {
+  id: string;
+  name: string;
+  skill: number; // 1-100
+  recentPerformance?: number; // 1-10
+  athleteId?: string;
+}
+
+export interface TournamentPrediction {
+  id: string;
+  tournament: string;
+  sport: string;
+  date: string;
+  participants: TournamentParticipant[];
+  bracketStructure: "single-elimination" | "double-elimination" | "round-robin";
+  predictions?: BracketPrediction[];
+  yourPlacementProbability?: { placement: string; probability: number }[];
+}
+
+export interface BracketPrediction {
+  match1Id: string;
+  match2Id: string;
+  winner: string;
+  confidence: number; // 0-100
+}
+
+// Feature #15: Verified Achievement Sharing
+export interface VerifiedAchievement {
+  id: string;
+  date: string;
+  achievementType: "PR" | "streak" | "milestone" | "goal";
+  description: string;
+  metric: string;
+  value: number;
+  signature?: string; // cryptographic signature
+  shareCode?: string;
+  sharedAt?: string[];
+}
+
+// Feature #3: Post-Workout AI Debrief
+export interface WorkoutDebrief {
+  workoutId: string;
+  date: string;
+  hrRecoveryScore?: number; // 1-100
+  performanceDelta?: number; // % change from baseline
+  insights?: string[]; // Array of AI-generated insights
+  recommendations?: string[];
+  comparisonToBaseline?: Record<string, number>;
+}
+
+// Feature #25: Audio Coaching During Workouts
+export interface AudioCoachingSession {
+  id: string;
+  workoutId: string;
+  startTime: string;
+  segments: AudioCoachSegment[];
+  listeningTime?: number; // seconds
+}
+
+export interface AudioCoachSegment {
+  timestamp: number; // seconds into workout
+  metric: string; // e.g., "heart_rate", "pace", "form"
+  currentValue: number;
+  targetValue?: number;
+  feedbackType: "encouragement" | "correction" | "metric-update";
+  feedback: string; // "Great pace! Increasing load." or "Heart rate rising. Slow down."
+}
+
+// Feature #17: Personalized Goal-to-Workout Mapper
+export interface GoalWorkoutMap {
+  date: string;
+  targetGoal: string;
+  sport: string;
+  timeframeWeeks: number;
+  generatedWorkouts: PlannedWorkout[];
+  adherencePercent?: number;
+}
+
+export interface PlannedWorkout {
+  date: string;
+  type: string;
+  durationMin: number;
+  intensity: "low" | "medium" | "high";
+  purpose: string; // e.g., "Build aerobic base", "Develop speed"
+  targetZone?: string;
+}
+
+// Feature #23: Fatigue Trending Predictor
+export interface FatiguePrediction {
+  date: string;
+  currentFatigue: number; // 1-10
+  predictedFatigue7d?: number[];
+  predictedFatigue30d?: number[];
+  overtrainingRisk?: number; // 0-100
+  recommendedRecoveryDays?: number;
+  riskFactors?: string[];
+}
+
+// Feature #3: Personalized Recovery Prescription
+export interface RecoveryPrescription {
+  date: string;
+  basedOnFatigue: number;
+  sport: string;
+  protocols: RecoveryProtocol[];
+  estimatedRecoveryTime?: number; // hours
+  priority?: "low" | "medium" | "high";
+}
+
+export interface RecoveryProtocol {
+  type: "stretching" | "ice-bath" | "massage" | "nutrition" | "sleep" | "active-recovery";
+  duration?: number; // minutes
+  timing: string; // "immediately", "within 2 hours", "evening"
+  intensity?: "light" | "moderate" | "intense";
+  details?: string;
+  aiReasoning?: string;
+}
+
 interface Store {
+  user?: UserAuth;
   profile: Profile | null;
   metrics: Record<string, DailyMetrics>;
   workouts: Workout[];
@@ -172,6 +546,33 @@ interface Store {
   tournament: Tournament | null;
   records: PersonalRecord[];
   templates: WorkoutTemplate[];
+
+  // NEW FEATURES
+  geneticProfile?: GeneticProfile;
+  skills: Skill[];
+  supplements: Supplement[];
+  medications: Medication[];
+  supplementInteractions: SupplementInteraction[];
+  cognitiveLoad: CognitiveLoadEntry[];
+  sleepData: SleepEntry[];
+  weatherData: WeatherData[];
+  videoAnalyses: VideoAnalysis[];
+  competitors: CompetitorProfile[];
+  sportHRZones: SportHRZones[];
+  pacingStrategies: PacingStrategy[];
+  teamCompositions: TeamComposition[];
+  leaderboard: LeaderboardEntry[];
+  localAthletes: LocalAthleteProfile[];
+  nutritionLog: NutritionEntry[];
+  carbonScores: CarbonScore[];
+  scholarships: ScholarshipInfo[];
+  tournamentPredictions: TournamentPrediction[];
+  verifiedAchievements: VerifiedAchievement[];
+  workoutDebriefs: WorkoutDebrief[];
+  audioCoachingSessions: AudioCoachingSession[];
+  goalWorkoutMaps: GoalWorkoutMap[];
+  fatiguePredictions: FatiguePrediction[];
+  recoveryPrescriptions: RecoveryPrescription[];
 }
 
 const KEY = "vital-store-v1";
@@ -195,9 +596,33 @@ const defaultStore: Store = {
   tournament: null,
   records: [],
   templates: [],
+  skills: [],
+  supplements: [],
+  medications: [],
+  supplementInteractions: [],
+  cognitiveLoad: [],
+  sleepData: [],
+  weatherData: [],
+  videoAnalyses: [],
+  competitors: [],
+  sportHRZones: [],
+  pacingStrategies: [],
+  teamCompositions: [],
+  leaderboard: [],
+  localAthletes: [],
+  nutritionLog: [],
+  carbonScores: [],
+  scholarships: [],
+  tournamentPredictions: [],
+  verifiedAchievements: [],
+  workoutDebriefs: [],
+  audioCoachingSessions: [],
+  goalWorkoutMaps: [],
+  fatiguePredictions: [],
+  recoveryPrescriptions: [],
 };
 
-const ARRAY_KEYS = ["workouts", "fatigue", "sports", "friends", "alertRules", "alertHistory", "records", "templates"] as const;
+const ARRAY_KEYS = ["workouts", "fatigue", "sports", "friends", "alertRules", "alertHistory", "records", "templates", "skills", "supplements", "medications", "supplementInteractions", "cognitiveLoad", "sleepData", "weatherData", "videoAnalyses", "competitors", "sportHRZones", "pacingStrategies", "teamCompositions", "leaderboard", "localAthletes", "nutritionLog", "carbonScores", "scholarships", "tournamentPredictions", "verifiedAchievements", "workoutDebriefs", "audioCoachingSessions", "goalWorkoutMaps", "fatiguePredictions", "recoveryPrescriptions"] as const;
 
 /** Checks that a parsed backup file has the shape of a store before restoring it. */
 function isStoreBackup(data: unknown): data is Partial<Store> {
@@ -208,6 +633,15 @@ function isStoreBackup(data: unknown): data is Partial<Store> {
   return ARRAY_KEYS.every((k) => d[k] === undefined || Array.isArray(d[k]));
 }
 
+
+// btoa() only accepts Latin-1; encode as UTF-8 first so passwords with
+// emoji or non-Latin characters don't throw. ASCII output is unchanged.
+function encodePassword(password: string): string {
+  const bytes = new TextEncoder().encode(password);
+  let bin = "";
+  bytes.forEach((b) => (bin += String.fromCharCode(b)));
+  return btoa(bin);
+}
 
 function read(): Store {
   if (typeof window === "undefined") return defaultStore;
@@ -382,6 +816,276 @@ export function useStore() {
 
     reset: () => write(defaultStore),
 
+    // User Authentication
+    registerUser: (username: string, email: string, password: string) => {
+      const s = read();
+      const passwordHash = encodePassword(password); // Simple encoding (not secure for production)
+      const user: UserAuth = {
+        username,
+        email,
+        passwordHash,
+        createdAt: new Date().toISOString(),
+        lastLogin: new Date().toISOString(),
+      };
+      write({ ...s, user });
+      return user;
+    },
+    loginUser: (username: string, password: string) => {
+      const s = read();
+      const passwordHash = encodePassword(password);
+      if (s.user?.username === username && s.user?.passwordHash === passwordHash) {
+        const updated = { ...s, user: { ...s.user, lastLogin: new Date().toISOString() } };
+        write(updated);
+        return true;
+      }
+      return false;
+    },
+    logoutUser: () => {
+      const s = read();
+      write({ ...s, user: undefined, profile: null });
+    },
+
+    // NEW FEATURE METHODS
+
+    // Genetic Profile
+    setGeneticProfile: (g: GeneticProfile) => write({ ...read(), geneticProfile: g }),
+
+    // Skills
+    addSkill: (s: Omit<Skill, "id" | "entries">) => {
+      const store = read();
+      write({
+        ...store,
+        skills: [{ ...s, id: crypto.randomUUID(), entries: [] }, ...store.skills].slice(0, 100),
+      });
+    },
+    deleteSkill: (id: string) => {
+      const s = read();
+      write({ ...s, skills: s.skills.filter((sk) => sk.id !== id) });
+    },
+    addSkillEntry: (skillId: string, entry: SkillEntry) => {
+      const s = read();
+      write({
+        ...s,
+        skills: s.skills.map((sk) =>
+          sk.id === skillId ? { ...sk, entries: [entry, ...sk.entries].slice(0, 500) } : sk
+        ),
+      });
+    },
+
+    // Supplements
+    addSupplement: (sup: Omit<Supplement, "id">) => {
+      const s = read();
+      write({ ...s, supplements: [{ ...sup, id: crypto.randomUUID() }, ...s.supplements].slice(0, 50) });
+    },
+    deleteSupplement: (id: string) => {
+      const s = read();
+      write({ ...s, supplements: s.supplements.filter((sup) => sup.id !== id) });
+    },
+    updateSupplement: (id: string, patch: Partial<Supplement>) => {
+      const s = read();
+      write({
+        ...s,
+        supplements: s.supplements.map((sup) => (sup.id === id ? { ...sup, ...patch } : sup)),
+      });
+    },
+
+    // Medications
+    addMedication: (med: Omit<Medication, "id">) => {
+      const s = read();
+      write({ ...s, medications: [{ ...med, id: crypto.randomUUID() }, ...s.medications].slice(0, 30) });
+    },
+    deleteMedication: (id: string) => {
+      const s = read();
+      write({ ...s, medications: s.medications.filter((med) => med.id !== id) });
+    },
+
+    // Supplement Interactions
+    setSupplementInteractions: (interactions: SupplementInteraction[]) =>
+      write({ ...read(), supplementInteractions: interactions }),
+
+    // Cognitive Load
+    addCognitiveLoadEntry: (entry: CognitiveLoadEntry) => {
+      const s = read();
+      write({
+        ...s,
+        cognitiveLoad: [entry, ...s.cognitiveLoad].slice(0, 365),
+      });
+    },
+
+    // Sleep Data
+    addSleepEntry: (entry: SleepEntry) => {
+      const s = read();
+      write({
+        ...s,
+        sleepData: [entry, ...s.sleepData].slice(0, 365),
+      });
+    },
+
+    // Weather Data
+    addWeatherData: (data: WeatherData) => {
+      const s = read();
+      write({
+        ...s,
+        weatherData: [data, ...s.weatherData].slice(0, 365),
+      });
+    },
+
+    // Video Analysis
+    addVideoAnalysis: (video: Omit<VideoAnalysis, "id">) => {
+      const s = read();
+      write({
+        ...s,
+        videoAnalyses: [{ ...video, id: crypto.randomUUID() }, ...s.videoAnalyses].slice(0, 100),
+      });
+    },
+    deleteVideoAnalysis: (id: string) => {
+      const s = read();
+      write({ ...s, videoAnalyses: s.videoAnalyses.filter((v) => v.id !== id) });
+    },
+
+    // Competitors
+    addCompetitor: (comp: Omit<CompetitorProfile, "id">) => {
+      const s = read();
+      write({
+        ...s,
+        competitors: [{ ...comp, id: crypto.randomUUID() }, ...s.competitors].slice(0, 50),
+      });
+    },
+    deleteCompetitor: (id: string) => {
+      const s = read();
+      write({ ...s, competitors: s.competitors.filter((c) => c.id !== id) });
+    },
+
+    // Sport HR Zones
+    setSportHRZones: (zones: SportHRZones) => {
+      const s = read();
+      const existing = s.sportHRZones.filter((z) => z.sportId !== zones.sportId);
+      write({ ...s, sportHRZones: [zones, ...existing] });
+    },
+
+    // Pacing Strategies
+    addPacingStrategy: (strategy: Omit<PacingStrategy, "id" | "createdAt">) => {
+      const s = read();
+      write({
+        ...s,
+        pacingStrategies: [
+          { ...strategy, id: crypto.randomUUID(), createdAt: new Date().toISOString() },
+          ...s.pacingStrategies,
+        ].slice(0, 50),
+      });
+    },
+    deletePacingStrategy: (id: string) => {
+      const s = read();
+      write({ ...s, pacingStrategies: s.pacingStrategies.filter((p) => p.id !== id) });
+    },
+
+    // Team Compositions
+    addTeamComposition: (team: Omit<TeamComposition, "id">) => {
+      const s = read();
+      write({
+        ...s,
+        teamCompositions: [{ ...team, id: crypto.randomUUID() }, ...s.teamCompositions].slice(0, 50),
+      });
+    },
+
+    // Leaderboard
+    setLeaderboard: (entries: LeaderboardEntry[]) => write({ ...read(), leaderboard: entries }),
+
+    // Local Athletes
+    setLocalAthletes: (athletes: LocalAthleteProfile[]) => write({ ...read(), localAthletes: athletes }),
+
+    // Nutrition Log
+    addNutritionEntry: (entry: NutritionEntry) => {
+      const s = read();
+      write({
+        ...s,
+        nutritionLog: [entry, ...s.nutritionLog].slice(0, 365),
+      });
+    },
+
+    // Carbon Scores
+    addCarbonScore: (score: CarbonScore) => {
+      const s = read();
+      write({
+        ...s,
+        carbonScores: [score, ...s.carbonScores].slice(0, 365),
+      });
+    },
+
+    // Scholarships
+    setScholarships: (scholarships: ScholarshipInfo[]) => write({ ...read(), scholarships }),
+
+    // Tournament Predictions
+    addTournamentPrediction: (prediction: Omit<TournamentPrediction, "id">) => {
+      const s = read();
+      write({
+        ...s,
+        tournamentPredictions: [
+          { ...prediction, id: crypto.randomUUID() },
+          ...s.tournamentPredictions,
+        ].slice(0, 50),
+      });
+    },
+
+    // Verified Achievements
+    addVerifiedAchievement: (achievement: Omit<VerifiedAchievement, "id">) => {
+      const s = read();
+      write({
+        ...s,
+        verifiedAchievements: [
+          { ...achievement, id: crypto.randomUUID() },
+          ...s.verifiedAchievements,
+        ].slice(0, 100),
+      });
+    },
+
+    // Workout Debriefs
+    addWorkoutDebrief: (debrief: WorkoutDebrief) => {
+      const s = read();
+      write({
+        ...s,
+        workoutDebriefs: [debrief, ...s.workoutDebriefs].slice(0, 500),
+      });
+    },
+
+    // Audio Coaching Sessions
+    addAudioCoachingSession: (session: Omit<AudioCoachingSession, "id">) => {
+      const s = read();
+      write({
+        ...s,
+        audioCoachingSessions: [
+          { ...session, id: crypto.randomUUID() },
+          ...s.audioCoachingSessions,
+        ].slice(0, 100),
+      });
+    },
+
+    // Goal Workout Maps
+    addGoalWorkoutMap: (map: GoalWorkoutMap) => {
+      const s = read();
+      write({
+        ...s,
+        goalWorkoutMaps: [map, ...s.goalWorkoutMaps].slice(0, 50),
+      });
+    },
+
+    // Fatigue Predictions
+    addFatiguePrediction: (prediction: FatiguePrediction) => {
+      const s = read();
+      write({
+        ...s,
+        fatiguePredictions: [prediction, ...s.fatiguePredictions].slice(0, 365),
+      });
+    },
+
+    // Recovery Prescriptions
+    addRecoveryPrescription: (prescription: RecoveryPrescription) => {
+      const s = read();
+      write({
+        ...s,
+        recoveryPrescriptions: [prescription, ...s.recoveryPrescriptions].slice(0, 365),
+      });
+    },
   };
 }
 
