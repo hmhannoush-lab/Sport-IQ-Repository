@@ -54,6 +54,12 @@ export const Fatigue = () => {
 
           <div>
             <Label className="mb-2 block">Sore areas</Label>
+            <p className="text-xs text-muted-foreground mb-3 leading-relaxed">
+              <strong className="text-foreground">What are sore zones?</strong> The parts of your body that feel tender,
+              stiff or achy from training, such as legs after a run or shoulders after lifting. Tap every area that
+              feels sore today. Leave it empty if nothing hurts. Soreness is normal muscle fatigue; sharp pain, swelling,
+              or pain that lasts more than 3 days is an injury. Note it under Injuries and see a professional.
+            </p>
             <div className="flex flex-wrap gap-2">
               {SORE_AREAS.map((a) => {
                 const on = soreness.includes(a);

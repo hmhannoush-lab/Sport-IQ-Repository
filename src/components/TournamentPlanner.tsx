@@ -6,6 +6,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { SuggestInput } from "@/components/ui/suggest-input";
 import { Trophy, Dumbbell, Apple, Moon, X, CalendarPlus } from "lucide-react";
 import { downloadText, tournamentIcs } from "@/lib/exportFiles";
 
@@ -26,9 +27,10 @@ export const TournamentPlanner = ({ onAsk }: { onAsk?: (q: string) => void }) =>
   const [sport, setSport] = useState(t?.sport ?? "");
 
   const plan = t?.name && t?.date ? tournamentPlan(t) : null;
-  const sportOptions = store.sports.map(
-    (sp) => sp.customName ?? SPORTS.find((s) => s.id === sp.sportId)?.name ?? sp.sportId,
-  );
+  const sportOptions = Array.from(new Set([
+    ...SPORTS.map((s) => s.name),
+    ...store.sports.map((sp) => sp.customName ?? SPORTS.find((s) => s.id === sp.sportId)?.name ?? sp.sportId),
+  ])).sort((a, b) => a.localeCompare(b));
 
   const save = () => {
     if (!name.trim() || !date) return;
@@ -71,16 +73,14 @@ export const TournamentPlanner = ({ onAsk }: { onAsk?: (q: string) => void }) =>
             </div>
             <div className="space-y-1">
               <Label className="text-[11px] text-muted-foreground">Sport</Label>
-              <Input
-                list="tournament-sports"
+              <SuggestInput
                 value={sport}
-                onChange={(e) => setSport(e.target.value)}
+                onValueChange={setSport}
+                options={sportOptions}
                 placeholder="Optional"
+                aria-label="Sport"
                 className="h-10 rounded-xl"
               />
-              <datalist id="tournament-sports">
-                {sportOptions.map((s) => <option key={s} value={s} />)}
-              </datalist>
             </div>
             <Button onClick={save} disabled={!name.trim() || !date} className="h-10 rounded-xl">
               {t ? "Update" : "Save"}

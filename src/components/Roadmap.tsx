@@ -286,7 +286,7 @@ export const Roadmap = ({ onEnter }: { onEnter: () => void }) => {
             <p className="text-[10px] uppercase tracking-[0.25em] text-muted-foreground mb-1">What's inside</p>
             <h2 className="font-display text-2xl sm:text-3xl">A quick tour of each tab</h2>
             <p className="text-muted-foreground mt-2 max-w-xl text-sm">
-              Seven tabs, each with one job. Tap any to open it later.
+              Eight pages, each with one job. Tap any to open it later. Everything else lives under All Features.
             </p>
           </div>
           <div className="grid sm:grid-cols-2 gap-3">
@@ -354,7 +354,7 @@ export const Roadmap = ({ onEnter }: { onEnter: () => void }) => {
         {/* CTA */}
         <div className="flex justify-center pt-4">
           <Button size="lg" onClick={onEnter} className="rounded-full px-8 shadow-glow">
-            Enter Sport IQ <ArrowRight className="ml-2 h-4 w-4" />
+            Start now <ArrowRight className="ml-2 h-4 w-4" />
           </Button>
         </div>
       </main>

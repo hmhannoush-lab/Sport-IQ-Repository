@@ -3,6 +3,7 @@ import {
   signInWithEmailAndPassword,
   signOut,
   onAuthStateChanged,
+  sendPasswordResetEmail,
   User
 } from "firebase/auth";
 import {
@@ -147,6 +148,15 @@ export const signOutFromFirebase = async () => {
   } catch (error: unknown) {
     console.error("Firebase logout error:", errorMessage(error));
   }
+};
+
+/**
+ * Emails a password reset link. Firebase answers the same way whether or not
+ * the address has an account, so the UI can't be used to find out who has one.
+ */
+export const sendPasswordResetWithFirebase = async (email: string): Promise<void> => {
+  if (!isFirebaseConfigured()) throw new Error("Firebase is not configured");
+  await sendPasswordResetEmail(auth, email);
 };
 
 /**

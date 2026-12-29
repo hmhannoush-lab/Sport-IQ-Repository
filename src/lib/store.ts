@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
+import { saveUserDataToFirebase } from "./firebaseService";
 
 export type Lifestyle = "sedentary" | "light" | "moderate" | "active" | "athlete";
 export type Diet = "omnivore" | "vegetarian" | "vegan" | "pescatarian";
@@ -8,6 +9,8 @@ export type Sex = "male" | "female";
 
 // User Authentication
 export interface UserAuth {
+  /** Firebase Auth user id. Set when the account is linked, and used for the cloud copy. */
+  uid?: string;
   username: string;
   email: string;
   createdAt: string;
@@ -645,10 +648,44 @@ function read(): Store {
       parsed.user = user;
       localStorage.setItem(KEY, JSON.stringify({ ...defaultStore, ...parsed }));
     }
-    return { ...defaultStore, ...parsed };
+    return { ...defaultStore, ...parsed, metrics: cleanMetrics(parsed?.metrics) };
   } catch {
     return defaultStore;
   }
+}
+
+/**
+ * Older builds filled every new day with made-up values (mood 3, zeros).
+ * No screen lets the user set mood, so drop it. Zeros are already treated as
+ * "not logged" wherever numbers are read.
+ */
+function cleanMetrics(metrics: unknown): Record<string, DailyMetrics> {
+  if (!metrics || typeof metrics !== "object") return {};
+  const out: Record<string, DailyMetrics> = {};
+  for (const [day, value] of Object.entries(metrics as Record<string, Partial<DailyMetrics>>)) {
+    if (!value || typeof value !== "object") continue;
+    const { mood: _legacyMood, ...rest } = value;
+    out[day] = rest as DailyMetrics;
+  }
+  return out;
+}
+
+// ---- Cloud copy of the account data ----
+// Signed-in users get their data saved to their Firebase account so a new
+// device restores it. Saves are batched so typing a few numbers makes one write.
+let cloudSaveTimer: ReturnType<typeof setTimeout> | undefined;
+
+function scheduleCloudSave(s: Store) {
+  const uid = s.user?.uid;
+  if (!uid || typeof window === "undefined") return;
+  clearTimeout(cloudSaveTimer);
+  cloudSaveTimer = setTimeout(async () => {
+    const latest = read();
+    // Skip if the user signed out or switched accounts in the meantime.
+    if (latest.user?.uid !== uid) return;
+    // JSON round-trip drops undefined fields, which Firestore rejects.
+    await saveUserDataToFirebase(uid, JSON.parse(JSON.stringify(latest)));
+  }, 1500);
 }
 
 function write(s: Store): boolean {
@@ -663,6 +700,7 @@ function write(s: Store): boolean {
     return false;
   }
   window.dispatchEvent(new Event("vital-store-update"));
+  scheduleCloudSave(s);
   return true;
 }
 
@@ -684,7 +722,8 @@ export function useStore() {
     setProfile: (p: Profile) => write({ ...read(), profile: p }),
     upsertMetrics: (date: string, patch: Partial<DailyMetrics>) => {
       const s = read();
-      const cur = s.metrics[date] ?? { date, waterMl: 0, sleepHours: 0, steps: 0, restingHr: 0, mood: 3 };
+      // Start from an empty day: only values the user typed are stored.
+      const cur = s.metrics[date] ?? ({ date } as DailyMetrics);
       // Strip undefined so we don't blow away existing values when partially logging
       const clean: Partial<DailyMetrics> = {};
       (Object.keys(patch) as (keyof DailyMetrics)[]).forEach((k) => {
@@ -816,9 +855,12 @@ export function useStore() {
     // User Authentication
     // Passwords are never written to localStorage. Without a server, nothing
     // local could verify a password later, so login is not offered here.
-    registerUser: (username: string, email: string) => {
-      const s = read();
+    registerUser: (username: string, email: string, uid?: string) => {
+      const current = read();
+      // A new account never inherits another account's data on this device.
+      const s = current.user?.uid && uid && current.user.uid !== uid ? defaultStore : current;
       const user: UserAuth = {
+        uid,
         username,
         email,
         createdAt: new Date().toISOString(),
@@ -826,6 +868,22 @@ export function useStore() {
       };
       write({ ...s, user });
       return user;
+    },
+    /**
+     * Links this device to a signed-in account. If the account already has a
+     * saved copy in the cloud, that copy replaces the data on this device, so
+     * a new device gets the setup back without running it again. A different
+     * account's local data is never carried over.
+     */
+    adoptAccount: (user: UserAuth & { uid: string }, remote: Partial<Store> | null) => {
+      const s = read();
+      const otherAccount = Boolean(s.user?.uid && s.user.uid !== user.uid);
+      const base: Store = remote?.profile
+        ? { ...defaultStore, ...remote, metrics: cleanMetrics(remote.metrics) }
+        : otherAccount
+          ? defaultStore
+          : s;
+      write({ ...base, user: { ...user, lastLogin: new Date().toISOString() } });
     },
     logoutUser: () => {
       const s = read();

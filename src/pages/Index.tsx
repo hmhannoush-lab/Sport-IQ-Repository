@@ -6,7 +6,8 @@ import { Diet } from "@/components/Diet";
 import { Fatigue } from "@/components/Fatigue";
 import { Workouts } from "@/components/Workouts";
 import { Sports } from "@/components/Sports";
-import { CoachBrief } from "@/components/CoachBrief";
+import { Coach } from "@/components/Coach";
+import { Badges } from "@/components/Badges";
 import { Friends } from "@/components/Friends";
 import { EvidenceSources } from "@/components/EvidenceSources";
 import { InjuryPreventionDetail } from "@/components/InjuryPreventionDetail";
@@ -38,14 +39,21 @@ import {
   ScoutingReportGenerator, LocalAthleteHub, VerifiedAchievementShare, SportHRZonesCalculator,
   PacingStrategyGenerator, TournamentBracketPredictor, AudioCoachingDuringWorkouts,
   TalentIdentificationScore, ScholarshipsFinderApp, WeatherPerformancePredictor,
-  NutritionPerformanceAnalysis, VideoFormAnalyzer, GoalWorkoutMapper, RecoveryPrescriptionComponent,
+  NutritionPerformanceAnalysis, RecoveryPrescriptionComponent,
   PredictiveInjuryRisk, TeamLineupOptimizer, MicronutrientTiming
 } from "@/components/AllFeatures";
 import { VideoFormAnalyzerFull } from "@/components/VideoFormAnalyzerFull";
 import { GoalWorkoutMapperFull } from "@/components/GoalWorkoutMapperFull";
 import { FeaturesHub } from "@/components/FeaturesHub";
 
-type Tab = "dashboard" | "insights" | "coach" | "diet" | "fatigue" | "workouts" | "sports" | "prevention" | "friends" | "sources" | "features-hub" | "mental" | "sleep" | "skills" | "carbon" | "live-competition" | "achievements";
+type Tab = "dashboard" | "insights" | "coach" | "diet" | "fatigue" | "workouts" | "sports" | "prevention" | "friends" | "sources" | "features-hub" | "mental" | "sleep" | "skills" | "carbon" | "live-competition" | "achievements" | FeatureTab;
+
+// Every feature in the All Features hub opens its own page. Ids match FeaturesHub's tabId values.
+type FeatureTab =
+  | "genetic" | "debrief" | "goal-workouts" | "recovery" | "fatigue-pred" | "supplements"
+  | "micronutrients" | "nutrition" | "video-form" | "injury-risk" | "audio-coaching"
+  | "hr-zones" | "pacing" | "team-lineup" | "weather" | "talent-id" | "scouting"
+  | "local-athletes" | "tournament" | "scholarships";
 
 // Core tabs (always visible)
 const CORE_TABS: { id: Tab; label: string; icon: typeof Leaf }[] = [
@@ -85,8 +93,14 @@ const TABS: { id: Tab; label: string; icon: typeof Leaf }[] = [
 
 const PageMenu = ({ tab, setTab }: { tab: Tab; setTab: (t: Tab) => void }) => {
   const t = useT();
+  const [open, setOpen] = useState(false);
+  // Picking a page closes the menu, so the screen underneath is visible right away.
+  const pick = (next: Tab) => {
+    setTab(next);
+    setOpen(false);
+  };
   return (
-    <Popover>
+    <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <Button
           variant="ghost"
@@ -98,76 +112,78 @@ const PageMenu = ({ tab, setTab }: { tab: Tab; setTab: (t: Tab) => void }) => {
           <span className="hidden sm:inline">{t("Pages")}</span>
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-72 p-3 rounded-2xl">
+      <PopoverContent
+        align="end"
+        collisionPadding={8}
+        className="w-[min(92vw,20rem)] max-h-[calc(100dvh-5rem)] overflow-y-auto p-3 rounded-2xl"
+      >
+        {/* Compact tiles in two columns, so every page fits on a phone screen without scrolling. */}
         <div className="space-y-3">
-          {/* Core Tabs */}
-          <div className="grid grid-cols-1 gap-1">
-            {CORE_TABS.concat(TRAINING_TABS).concat(BEST_FEATURES).map((tb) => {
+          <div className="grid grid-cols-2 gap-1.5">
+            {CORE_TABS.concat(TRAINING_TABS).map((tb) => {
               const Icon = tb.icon;
               const active = tab === tb.id;
               return (
                 <button
                   key={tb.id}
-                  onClick={() => setTab(tb.id)}
-                  className={`flex items-center justify-between px-3 py-2 rounded-lg border transition-zen text-sm ${
+                  onClick={() => pick(tb.id)}
+                  aria-current={active ? "page" : undefined}
+                  className={`flex items-center gap-2 px-2.5 py-2 rounded-lg border transition-zen text-sm text-left ${
                     active
                       ? "border-primary bg-primary-soft/50 ring-1 ring-primary"
                       : "border-border/60 hover:border-primary/40 hover:bg-muted/40"
                   }`}
                 >
-                  <span className="flex items-center gap-2.5">
-                    <Icon className="h-4 w-4" />
-                    <span className="font-medium">{tb.label}</span>
-                  </span>
-                  {active && <Check className="h-4 w-4 text-primary" />}
+                  <Icon className="h-4 w-4 shrink-0" aria-hidden />
+                  <span className="font-medium truncate">{tb.label}</span>
+                  {active && <Check className="h-3.5 w-3.5 text-primary ml-auto shrink-0" aria-hidden />}
                 </button>
               );
             })}
           </div>
 
-          <div className="border-t border-border/50 pt-3">
+          <div className="border-t border-border/50 pt-3 space-y-1.5">
             {/* Features Hub */}
             <button
-              onClick={() => setTab("features-hub")}
-              className={`w-full flex items-center justify-between px-3 py-2 rounded-lg border transition-zen text-sm ${
+              onClick={() => pick("features-hub")}
+              aria-current={tab === "features-hub" ? "page" : undefined}
+              className={`w-full flex items-center justify-between px-2.5 py-2 rounded-lg border transition-zen text-sm ${
                 tab === "features-hub"
                   ? "border-primary bg-primary-soft/50 ring-1 ring-primary"
                   : "border-border/60 hover:border-primary/40 hover:bg-muted/40"
               }`}
             >
-              <span className="flex items-center gap-2.5">
-                <Sparkles className="h-4 w-4" />
+              <span className="flex items-center gap-2">
+                <Sparkles className="h-4 w-4" aria-hidden />
                 <span className="font-medium">✨ All Features (28)</span>
               </span>
-              {tab === "features-hub" && <Check className="h-4 w-4 text-primary" />}
+              {tab === "features-hub" && <Check className="h-3.5 w-3.5 text-primary" aria-hidden />}
             </button>
-          </div>
 
-          <div className="border-t border-border/50 pt-3 grid grid-cols-1 gap-1">
-            {[
-              { id: "friends", label: "Friends", icon: Users },
-              { id: "sources", label: "Sources", icon: BookOpen },
-            ].map((tb) => {
-              const Icon = tb.icon;
-              const active = tab === tb.id;
-              return (
-                <button
-                  key={tb.id}
-                  onClick={() => setTab(tb.id as Tab)}
-                  className={`flex items-center justify-between px-3 py-2 rounded-lg border transition-zen text-sm ${
-                    active
-                      ? "border-primary bg-primary-soft/50 ring-1 ring-primary"
-                      : "border-border/60 hover:border-primary/40 hover:bg-muted/40"
-                  }`}
-                >
-                  <span className="flex items-center gap-2.5">
-                    <Icon className="h-4 w-4" />
-                    <span className="font-medium">{tb.label}</span>
-                  </span>
-                  {active && <Check className="h-4 w-4 text-primary" />}
-                </button>
-              );
-            })}
+            <div className="grid grid-cols-2 gap-1.5">
+              {[
+                { id: "friends", label: "Friends", icon: Users },
+                { id: "sources", label: "Sources", icon: BookOpen },
+              ].map((tb) => {
+                const Icon = tb.icon;
+                const active = tab === tb.id;
+                return (
+                  <button
+                    key={tb.id}
+                    onClick={() => pick(tb.id as Tab)}
+                    aria-current={active ? "page" : undefined}
+                    className={`flex items-center gap-2 px-2.5 py-2 rounded-lg border transition-zen text-sm ${
+                      active
+                        ? "border-primary bg-primary-soft/50 ring-1 ring-primary"
+                        : "border-border/60 hover:border-primary/40 hover:bg-muted/40"
+                    }`}
+                  >
+                    <Icon className="h-4 w-4 shrink-0" aria-hidden />
+                    <span className="font-medium truncate">{tb.label}</span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </div>
       </PopoverContent>
@@ -180,6 +196,7 @@ const Index = () => {
   const [tab, setTab] = useState<Tab>("dashboard");
   const [editing, setEditing] = useState(false);
   const t = useT();
+  const latestWorkout = store.workouts[0];
 
   // Listen for cross-component tab navigation requests (e.g. "Customize with Coach").
   useEffect(() => {
@@ -229,7 +246,7 @@ const Index = () => {
               const glow = av ? `${av.ring}66` : "hsl(var(--primary) / 0.4)";
               return (
                 <AvatarEditor>
-                  <div className="relative ml-1 group cursor-pointer">
+                  <div className="relative ml-1 group cursor-pointer" role="button" tabIndex={0} aria-label="Edit profile picture and avatar">
                     <div className="absolute -inset-1 rounded-2xl blur-lg opacity-50 animate-breathe" style={{ background: bg }} />
                     <div className="absolute inset-0 rounded-2xl ring-1 ring-white/30" />
                     <div className="relative h-11 w-11 rounded-2xl flex items-center justify-center overflow-hidden" style={{ background: bg, boxShadow: `0 10px 30px -8px ${glow}` }}>
@@ -261,7 +278,7 @@ const Index = () => {
         {/* Core tabs */}
         {tab === "dashboard" && <Dashboard />}
         {tab === "insights" && <Insights />}
-        {tab === "coach" && <CoachBrief />}
+        {tab === "coach" && <Coach />}
         {tab === "diet" && <Diet />}
         {tab === "fatigue" && <Fatigue />}
         {tab === "workouts" && <Workouts />}
@@ -278,8 +295,38 @@ const Index = () => {
         {tab === "sleep" && <div className="space-y-6"><SleepQualityTracker /></div>}
         {tab === "skills" && <div className="space-y-6"><SkillProgressionTracker /></div>}
         {tab === "carbon" && <div className="space-y-6"><CarbonScoreTracker /></div>}
+
+        {/* All Features hub pages — each id opens a real component */}
+        {tab === "genetic" && <div className="space-y-6"><GeneticCoaching /></div>}
+        {tab === "debrief" && (
+          <div className="space-y-6">
+            {latestWorkout ? (
+              <PostWorkoutDebrief workoutId={latestWorkout.id} />
+            ) : (
+              <p className="text-muted-foreground">Log a workout first — your debrief appears here after it.</p>
+            )}
+          </div>
+        )}
+        {tab === "goal-workouts" && <div className="space-y-6"><GoalWorkoutMapperFull /></div>}
+        {tab === "recovery" && <div className="space-y-6"><RecoveryPrescriptionComponent /></div>}
+        {tab === "fatigue-pred" && <div className="space-y-6"><FatigueTrendingPredictor /></div>}
+        {tab === "supplements" && <div className="space-y-6"><SupplementInteractionChecker /></div>}
+        {tab === "micronutrients" && <div className="space-y-6"><MicronutrientTiming /></div>}
+        {tab === "nutrition" && <div className="space-y-6"><NutritionPerformanceAnalysis /></div>}
+        {tab === "video-form" && <div className="space-y-6"><VideoFormAnalyzerFull /></div>}
+        {tab === "injury-risk" && <div className="space-y-6"><PredictiveInjuryRisk /></div>}
+        {tab === "audio-coaching" && <div className="space-y-6"><AudioCoachingDuringWorkouts /></div>}
+        {tab === "hr-zones" && <div className="space-y-6"><SportHRZonesCalculator /></div>}
+        {tab === "pacing" && <div className="space-y-6"><PacingStrategyGenerator /></div>}
+        {tab === "team-lineup" && <div className="space-y-6"><TeamLineupOptimizer /></div>}
+        {tab === "weather" && <div className="space-y-6"><WeatherPerformancePredictor /></div>}
+        {tab === "talent-id" && <div className="space-y-6"><TalentIdentificationScore /></div>}
+        {tab === "scouting" && <div className="space-y-6"><ScoutingReportGenerator /></div>}
+        {tab === "local-athletes" && <div className="space-y-6"><LocalAthleteHub /></div>}
+        {tab === "tournament" && <div className="space-y-6"><TournamentBracketPredictor /></div>}
+        {tab === "scholarships" && <div className="space-y-6"><ScholarshipsFinderApp /></div>}
         {tab === "live-competition" && <div className="space-y-6"><LiveCompetitionDashboard /></div>}
-        {tab === "achievements" && <div className="space-y-6"><VerifiedAchievementShare /></div>}
+        {tab === "achievements" && <div className="space-y-6"><Badges /><VerifiedAchievementShare /></div>}
       </main>
 
     </div>

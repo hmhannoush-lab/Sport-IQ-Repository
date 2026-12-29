@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type VideoHTMLAttributes } from "react";
 import { EXERCISES, CATEGORIES, Exercise, ExerciseCategory } from "@/lib/exercises";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -66,7 +66,7 @@ const ExerciseCard = ({ exercise }: { exercise: Exercise }) => {
           className="group text-left rounded-2xl border border-border/50 bg-background/50 overflow-hidden hover:border-primary/40 hover:shadow-lift transition-zen"
         >
           <div className="relative aspect-square bg-muted/40 overflow-hidden">
-            <video
+            <ExerciseVideo
               src={exercise.videoUrl}
               className="h-full w-full object-cover"
               autoPlay
@@ -74,6 +74,7 @@ const ExerciseCard = ({ exercise }: { exercise: Exercise }) => {
               muted
               playsInline
               preload="metadata"
+              fallbackClassName="absolute inset-0 flex items-center justify-center p-3 text-center text-[11px] text-muted-foreground"
             />
             <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-zen flex items-end p-3">
               <div className="flex items-center gap-1.5 text-primary-foreground text-xs font-medium">
@@ -106,7 +107,7 @@ const ExerciseCard = ({ exercise }: { exercise: Exercise }) => {
         </DialogHeader>
 
         <div className="rounded-2xl overflow-hidden bg-muted/40 mb-2">
-          <video
+          <ExerciseVideo
             src={exercise.videoUrl}
             className="w-full h-auto"
             autoPlay
@@ -114,19 +115,9 @@ const ExerciseCard = ({ exercise }: { exercise: Exercise }) => {
             muted
             playsInline
             controls
+            fallbackClassName="flex aspect-video items-center justify-center p-6 text-center text-sm text-muted-foreground"
           />
         </div>
-        <p className="text-[11px] text-muted-foreground mb-4">
-          Video won't play?{" "}
-          <a
-            href={`https://www.youtube.com/results?search_query=${encodeURIComponent(exercise.name + " proper form tutorial")}`}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-primary hover:underline font-medium"
-          >
-            Watch a demo on YouTube ↗
-          </a>
-        </p>
 
         <p className="text-foreground/90 italic mb-5">{exercise.summary}</p>
 
@@ -304,6 +295,19 @@ const ExerciseCard = ({ exercise }: { exercise: Exercise }) => {
       </DialogContent>
     </Dialog>
   );
+};
+
+/** A demo clip that shows a plain message instead of a broken frame when the file is missing. */
+const ExerciseVideo = ({
+  src,
+  fallbackClassName,
+  ...props
+}: VideoHTMLAttributes<HTMLVideoElement> &{ src: string; fallbackClassName: string }) => {
+  const [failed, setFailed] = useState(false);
+  if (failed) {
+    return <div className={fallbackClassName}>Demo video isn't available right now. The form cues below cover the same movement.</div>;
+  }
+  return <video {...props} src={src} onError={() => setFailed(true)} />;
 };
 
 const Stat = ({ icon: Icon, label, value }: { icon?: typeof Target; label: string; value: string }) => (

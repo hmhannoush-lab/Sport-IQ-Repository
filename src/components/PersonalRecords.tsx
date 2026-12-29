@@ -1,6 +1,8 @@
 import { useMemo, useState } from "react";
 import { useStore, todayKey, lowerIsBetter, type PersonalRecord, type RecordUnit } from "@/lib/store";
 import { EXERCISES } from "@/lib/exercises";
+import { SuggestInput } from "@/components/ui/suggest-input";
+import { RECORD_LIMITS, checkLimitShown, checkPastDate, parseNumber } from "@/lib/validation";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -9,6 +11,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Medal, Trash2, TrendingUp } from "lucide-react";
 import { toast } from "sonner";
 import { useUnits, kgTo, kgFrom, kmTo, kmFrom, type Units } from "@/lib/units";
+
+const EXERCISE_NAMES = Array.from(new Set(EXERCISES.map((e) => e.name)));
 
 const UNITS: { value: RecordUnit; label: string }[] = [
   { value: "kg", label: "weight" },
@@ -66,13 +70,23 @@ export const PersonalRecords = () => {
     }).sort((a, b) => b.best.date.localeCompare(a.best.date));
   }, [store.records]);
 
+  const valueError = value.trim()
+    ? checkLimitShown(fromShown(parseNumber(value), unit, units), RECORD_LIMITS[unit], (v) => toShown(v, unit, units), unitName(unit, units))
+    : null;
+  const dateError = checkPastDate(date, todayKey());
+
   const submit = () => {
     const name = exercise.trim();
-    const n = fromShown(parseFloat(value), unit, units);
-    if (!name || Number.isNaN(n) || n <= 0) {
-      toast.error("Add an exercise and a value above 0.");
+    if (!name || !value.trim()) {
+      toast.error("Add an exercise and a result.");
       return;
     }
+    const problem = valueError ?? dateError;
+    if (problem) {
+      toast.error(problem);
+      return;
+    }
+    const n = fromShown(parseNumber(value), unit, units);
     const prev = groups.find((g) => g.key === `${name.toLowerCase()}|${unit}`);
     const isPR = !prev || (lowerIsBetter(unit) ? n < prev.best.value : n > prev.best.value);
     addRecord({ exercise: name, value: n, unit, date });
@@ -95,19 +109,28 @@ export const PersonalRecords = () => {
       <div className="grid grid-cols-2 sm:grid-cols-[1.6fr_1fr_1fr_1fr] gap-3 items-end">
         <div className="space-y-1.5 col-span-2 sm:col-span-1">
           <Label className="text-xs">Exercise</Label>
-          <Input
-            list="pr-exercises"
+          <SuggestInput
             value={exercise}
-            onChange={(e) => setExercise(e.target.value)}
+            onValueChange={setExercise}
+            options={EXERCISE_NAMES}
             placeholder="e.g. Back squat, 5 km run"
+            aria-label="Exercise"
           />
-          <datalist id="pr-exercises">
-            {EXERCISES.map((e) => <option key={e.id} value={e.name} />)}
-          </datalist>
         </div>
         <div className="space-y-1.5">
           <Label className="text-xs">Result</Label>
-          <Input type="number" inputMode="decimal" min={0} step="0.1" value={value} onChange={(e) => setValue(e.target.value)} placeholder="100" />
+          <Input
+            type="number"
+            inputMode="decimal"
+            min={0}
+            step="0.1"
+            value={value}
+            onChange={(e) => setValue(e.target.value)}
+            placeholder="100"
+            aria-invalid={Boolean(valueError)}
+            className={valueError ? "border-destructive" : undefined}
+          />
+          {valueError && <p className="text-[11px] text-destructive">{valueError}</p>}
         </div>
         <div className="space-y-1.5">
           <Label className="text-xs">Unit</Label>
@@ -124,7 +147,15 @@ export const PersonalRecords = () => {
         </div>
         <div className="space-y-1.5 col-span-2 sm:col-span-1">
           <Label className="text-xs">Date</Label>
-          <Input type="date" value={date} max={todayKey()} onChange={(e) => setDate(e.target.value)} />
+          <Input
+            type="date"
+            value={date}
+            max={todayKey()}
+            onChange={(e) => setDate(e.target.value)}
+            aria-invalid={Boolean(dateError)}
+            className={dateError ? "border-destructive" : undefined}
+          />
+          {dateError && <p className="text-[11px] text-destructive">{dateError}</p>}
         </div>
       </div>
       <Button onClick={submit} className="mt-4 bg-primary text-primary-foreground hover:bg-primary/90 rounded-full px-6">

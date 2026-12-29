@@ -5,6 +5,7 @@ import { useStore, localDateKey } from "@/lib/store";
 import { buildSeries, seriesStats, MetricKey, SeriesPoint } from "@/lib/stats";
 import { calcBMI, bmiCategory, calcMacros, hydrationTargetMl } from "@/lib/health";
 import { useUnits, kgTo, displayWater } from "@/lib/units";
+import { byAge } from "@/lib/ageSafety";
 import {
   Scale,
   Moon,
@@ -281,7 +282,11 @@ export const Insights = () => {
         tone: "neutral",
         direction: "flat",
         diet: [
-          "Cut caffeine 8h before bed; avoid alcohol before hard training days.",
+          byAge(
+            profile.age,
+            "Cut caffeine 8h before bed; avoid alcohol before hard training days.",
+            "Cut caffeine 8h before bed; plan a full recovery meal before hard training days.",
+          ),
           "Magnesium-rich foods (leafy greens, pumpkin seeds) support sleep.",
         ],
         training: [
@@ -372,7 +377,8 @@ export const Insights = () => {
         tone: "warning",
         direction: trendDirection(wkStats.trend),
         diet: [
-          `Bump carbs to 5–7 g/kg (${Math.round(profile.weightKg * 5)}–${Math.round(profile.weightKg * 7)}g/day).`,
+          // Same number as the plan and Diet page, so the app never gives two carb targets.
+          `Bump carbs toward your daily target of ${calcMacros(profile).carbG} g (set from your calories and weight).`,
           "Add electrolytes (sodium + potassium) around long sessions.",
           "Never train fasted more than once/week.",
         ],
@@ -491,7 +497,11 @@ export const Insights = () => {
         diet: [
           `Trim ~300 kcal from carbs/fats to align with ${macros.calories.toLocaleString()} kcal target.`,
           "Fill half the plate with veg to lower calorie density.",
-          "Watch liquid calories — juices, coffees, alcohol add up fast.",
+          byAge(
+            profile.age,
+            "Watch liquid calories — juices, coffees, alcohol add up fast.",
+            "Watch liquid calories — juices, sweet drinks and coffees add up fast.",
+          ),
         ],
         training: [
           "Add 2 zone-2 cardio sessions (30–45 min) this week.",
@@ -576,7 +586,11 @@ export const Insights = () => {
         diet: [
           `Bump protein toward ${macros.proteinG + 20}g today to accelerate repair.`,
           "Add tart cherry, ginger, turmeric — natural anti-inflammatories.",
-          "Front-load carbs to refill glycogen; avoid alcohol until symptoms ease.",
+          byAge(
+            profile.age,
+            "Front-load carbs to refill glycogen; avoid alcohol until symptoms ease.",
+            "Front-load carbs to refill glycogen; rest and eat well until symptoms ease.",
+          ),
           "3L+ water with electrolytes to flush inflammatory byproducts.",
         ],
         training: [

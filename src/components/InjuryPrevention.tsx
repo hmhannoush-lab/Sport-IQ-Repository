@@ -22,6 +22,9 @@ export const InjuryPrevention = () => {
   // Get today's metrics for context
   const today = store.metrics[todayKey()] ?? {};
 
+  // No workouts and no daily numbers means there is nothing to judge yet.
+  const hasData = store.workouts.length > 0 || Object.keys(store.metrics).length > 0;
+
   if (
     overtraining.overtrainingRisk === "low" &&
     !burnout.isBurnedOut &&
@@ -35,7 +38,11 @@ export const InjuryPrevention = () => {
           </div>
           <div>
             <h3 className="font-display text-base mb-1">Injury Risk</h3>
-            <p className="text-sm text-muted-foreground">All systems optimal. Keep up the balanced approach!</p>
+            {hasData ? (
+              <p className="text-sm text-muted-foreground">No overtraining or imbalance signs in the last 7 days. Keep up the balanced approach!</p>
+            ) : (
+              <p className="text-sm text-muted-foreground">No data yet. Log a workout or today's numbers to see your injury risk.</p>
+            )}
           </div>
         </div>
       </Card>

@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import { useStore, todayKey } from "@/lib/store";
+import { resolveTodaySignals } from "@/lib/todaySignals";
 import { useUnits } from "@/lib/units";
 import { hydrationTargetMl } from "@/lib/health";
 import { buildSeries, seriesStats } from "@/lib/stats";
@@ -45,7 +46,9 @@ export const CoachBrief = () => {
     const workouts = seriesStats(buildSeries("workouts", 7, store.metrics, store.workouts));
 
     const hydroTarget = hydrationTargetMl(profile);
-    const latestFatigue = store.fatigue[0];
+    // Today's fatigue only: an old check-in must not drive today's message.
+    const signals = resolveTodaySignals(store);
+    const latestFatigue = signals.fatigue === null ? undefined : { fatigueLevel: signals.fatigue, soreness: signals.soreZones };
 
     const out: Focus[] = [];
 

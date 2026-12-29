@@ -9,14 +9,15 @@ import { toast } from "sonner";
 
 export const SleepQualityTracker = () => {
   const { store, addSleepEntry } = useStore();
-  const [duration, setDuration] = useState(8);
-  const [quality, setQuality] = useState(7);
-  const [dreamQuality, setDreamQuality] = useState(5);
-  const [notes, setNotes] = useState("");
-  const [saved, setSaved] = useState(false);
-
   const today = localDateKey(new Date());
   const todayEntry = store.sleepData.find((e) => e.date === today);
+  // Nothing is shown as a value until the user sets one, so no made-up 8 h "Optimal".
+  const [entered, setEntered] = useState(Boolean(todayEntry));
+  const [duration, setDuration] = useState(todayEntry?.duration ?? 7.5);
+  const [quality, setQuality] = useState(todayEntry?.quality ?? 5);
+  const [dreamQuality, setDreamQuality] = useState(todayEntry?.dreamQuality ?? 5);
+  const [notes, setNotes] = useState(todayEntry?.dreamNotes ?? "");
+  const [saved, setSaved] = useState(false);
   const recentSleep = store.sleepData.slice(0, 7);
 
   const handleSave = () => {
@@ -36,7 +37,8 @@ export const SleepQualityTracker = () => {
     ? (recentSleep.reduce((sum, e) => sum + e.quality, 0) / recentSleep.length).toFixed(1)
     : 0;
 
-  const recoveryScore = Math.round((duration / 8) * 50 + (quality / 10) * 50);
+  const recoveryScore = Math.min(100, Math.round((duration / 8) * 50 + (quality / 10) * 50));
+  const hasValues = entered || Boolean(todayEntry);
 
   return (
     <div className="space-y-6 animate-fade-up">
@@ -53,19 +55,33 @@ export const SleepQualityTracker = () => {
           <div>
             <div className="flex items-end justify-between mb-2">
               <label className="text-sm font-medium">Duration</label>
-              <span className="text-lg font-bold text-blue-600">{duration.toFixed(1)}h</span>
+              <span className="text-lg font-bold text-blue-600">{hasValues ? `${duration.toFixed(1)}h` : "—"}</span>
             </div>
-            <Slider value={[duration]} onValueChange={([v]) => setDuration(v)} max={12} step={0.5} />
-            <p className="text-xs text-muted-foreground mt-2">{duration < 6 ? '⚠️ Insufficient' : duration >= 7 && duration <= 9 ? '✅ Optimal' : '⏱️ Over-slept'}</p>
+            <Slider
+              value={[duration]}
+              onValueChange={([v]) => { setDuration(v); setEntered(true); }}
+              max={12}
+              step={0.5}
+              aria-label="Sleep duration in hours"
+            />
+            <p className="text-xs text-muted-foreground mt-2">
+              {!hasValues ? 'No data yet — move the slider to log last night' : duration < 6 ? '⚠️ Insufficient' : duration >= 7 && duration <= 9 ? '✅ Optimal' : '⏱️ Over-slept'}
+            </p>
           </div>
 
           <div>
             <div className="flex items-end justify-between mb-2">
               <label className="text-sm font-medium">Sleep Quality</label>
-              <span className="text-lg font-bold text-purple-600">{quality}/10</span>
+              <span className="text-lg font-bold text-purple-600">{hasValues ? `${quality}/10` : "—"}</span>
             </div>
-            <Slider value={[quality]} onValueChange={([v]) => setQuality(v)} max={10} step={1} />
-            <p className="text-xs text-muted-foreground mt-2">{quality <= 3 ? '😴 Poor' : quality <= 7 ? '👍 Good' : '⭐ Excellent'}</p>
+            <Slider
+              value={[quality]}
+              onValueChange={([v]) => { setQuality(v); setEntered(true); }}
+              max={10}
+              step={1}
+              aria-label="Sleep quality out of 10"
+            />
+            <p className="text-xs text-muted-foreground mt-2">{!hasValues ? 'No data yet' : quality <= 3 ? '😴 Poor' : quality <= 7 ? '👍 Good' : '⭐ Excellent'}</p>
           </div>
 
           <div>
@@ -73,8 +89,14 @@ export const SleepQualityTracker = () => {
               <label className="text-sm font-medium">Dream Quality</label>
               <span className="text-lg font-bold text-pink-600">{dreamQuality}/10</span>
             </div>
-            <Slider value={[dreamQuality]} onValueChange={([v]) => setDreamQuality(v)} max={10} step={1} />
-            <p className="text-xs text-muted-foreground mt-2">{dreamQuality <= 3 ? '😕 Vague' : dreamQuality <= 7 ? '🎬 Clear dreams' : '✨ Vivid dreams'}</p>
+            <Slider
+              value={[dreamQuality]}
+              onValueChange={([v]) => { setDreamQuality(v); setEntered(true); }}
+              max={10}
+              step={1}
+              aria-label="Dream quality out of 10"
+            />
+            <p className="text-xs text-muted-foreground mt-2">{!hasValues ? 'No data yet' : dreamQuality <= 3 ? '😕 Vague' : dreamQuality <= 7 ? '🎬 Clear dreams' : '✨ Vivid dreams'}</p>
           </div>
 
           <div>
@@ -92,11 +114,14 @@ export const SleepQualityTracker = () => {
           <span className="text-sm font-medium text-indigo-700 dark:text-indigo-300">Recovery Score</span>
           <div className="flex items-center gap-2">
             <Zap className="h-4 w-4 text-indigo-600" />
-            <span className="text-lg font-bold text-indigo-600">{recoveryScore}%</span>
+            <span className="text-lg font-bold text-indigo-600">{hasValues ? `${recoveryScore}%` : "No data yet"}</span>
           </div>
         </div>
 
-        <Button size="sm" onClick={handleSave} className="w-full" disabled={saved}>
+        {!hasValues && (
+          <p className="text-xs text-muted-foreground -mt-3">Set duration or quality above to enable logging.</p>
+        )}
+        <Button size="sm" onClick={handleSave} className="w-full" disabled={saved || !hasValues}>
           <Plus className="h-4 w-4 mr-2" />
           {saved ? '✓ Logged!' : 'Log Sleep'}
         </Button>

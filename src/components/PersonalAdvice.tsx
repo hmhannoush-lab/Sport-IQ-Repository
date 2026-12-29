@@ -1,11 +1,13 @@
 import { useStore } from "@/lib/store";
 import { useUnits } from "@/lib/units";
 import { personalAdvice, AdviceLevel } from "@/lib/advice";
+import { resolveTodaySignals } from "@/lib/todaySignals";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Sparkles, Dumbbell, Apple, Moon, AlertTriangle, ShieldCheck, Activity, Droplets } from "lucide-react";
 
 const levelMeta: Record<AdviceLevel, { label: string; ring: string; chip: string; icon: typeof ShieldCheck }> = {
+  unknown: { label: "No data yet", ring: "border-border bg-muted/30", chip: "bg-muted text-foreground", icon: Sparkles },
   green: { label: "Recovered", ring: "border-primary/40 bg-primary-soft/40", chip: "bg-primary text-primary-foreground", icon: ShieldCheck },
   amber: { label: "Caution", ring: "border-highlight bg-highlight/20", chip: "bg-highlight text-foreground", icon: Activity },
   red: { label: "Rest needed", ring: "border-accent/50 bg-accent-soft", chip: "bg-accent text-accent-foreground", icon: AlertTriangle },
@@ -35,8 +37,8 @@ export const PersonalAdvice = ({ compact = false }: Props) => {
   const profile = store.profile;
   if (!profile) return null;
 
-  const latest = store.fatigue[0];
-  const advice = personalAdvice(profile, latest, store.workouts, store.metrics, store.sports);
+  const signals = resolveTodaySignals(store);
+  const advice = personalAdvice(profile, signals, store.workouts, store.metrics, store.sports);
   const meta = levelMeta[advice.level];
   const Icon = meta.icon;
 
@@ -50,8 +52,8 @@ export const PersonalAdvice = ({ compact = false }: Props) => {
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-2 flex-wrap mb-2">
               <Badge className={`${meta.chip} uppercase text-[10px] tracking-wider border-0`}>{meta.label}</Badge>
-              {!latest && (
-                <span className="text-[11px] text-muted-foreground">Log a check-in for personalized advice</span>
+              {!signals.hasAnyData && (
+                <span className="text-[11px] text-muted-foreground">Log today for personalized advice</span>
               )}
             </div>
             <h3 className="font-display text-lg leading-snug mb-2">{advice.summary}</h3>
@@ -85,9 +87,9 @@ export const PersonalAdvice = ({ compact = false }: Props) => {
             <h3 className="font-display text-2xl sm:text-3xl text-foreground leading-tight tracking-tight mb-3">
               {advice.summary}
             </h3>
-            {!latest && (
+            {!signals.hasAnyData && (
               <p className="text-sm text-muted-foreground">
-                No check-in logged yet — submit one above and the engine will tailor everything to your fatigue, soreness and injuries.
+                Nothing logged for today yet. Log your numbers or a Recovery check-in and the plan adjusts to your fatigue, soreness and injuries.
               </p>
             )}
           </div>
@@ -118,7 +120,8 @@ export const PersonalAdvice = ({ compact = false }: Props) => {
         )}
       </Card>
 
-      {/* Training */}
+      {/* Training: only shown once there is a check-in to base it on */}
+      {advice.training.length > 0 && (
       <Card className="p-5 sm:p-6 border-border/50 shadow-card rounded-3xl bg-card/80 backdrop-blur-sm">
         <div className="flex items-center gap-2 mb-5">
           <Dumbbell className="h-4 w-4 text-primary" />
@@ -152,6 +155,7 @@ export const PersonalAdvice = ({ compact = false }: Props) => {
           ))}
         </div>
       </Card>
+      )}
 
       {/* Diet */}
       <Card className="p-5 sm:p-6 border-border/50 shadow-card rounded-3xl bg-card/80 backdrop-blur-sm">

@@ -39,7 +39,14 @@ export const LANGUAGES: Language[] = [
 const STORAGE_KEY = "vital.language.v1";
 const DEFAULT: LanguageCode = "en";
 
+/**
+ * Language switching is disabled for now: the app stays in English, the page-wide
+ * translator stays idle, and the picker is hidden. Set to true to bring it back.
+ */
+export const LANGUAGE_SETTINGS_ENABLED = false;
+
 const read = (): LanguageCode => {
+  if (!LANGUAGE_SETTINGS_ENABLED) return DEFAULT;
   if (typeof window === "undefined") return DEFAULT;
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
@@ -72,7 +79,14 @@ export const useLanguage = () => {
 
   const current = LANGUAGES.find((l) => l.code === code) ?? LANGUAGES[0];
 
-  return { code, current, languages: LANGUAGES, setLanguage: setCode };
+  return {
+    code,
+    current,
+    languages: LANGUAGES,
+    setLanguage: (next: LanguageCode) => {
+      if (LANGUAGE_SETTINGS_ENABLED) setCode(next);
+    },
+  };
 };
 
 if (typeof window !== "undefined") {

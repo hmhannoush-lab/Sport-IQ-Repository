@@ -1,3 +1,5 @@
+import { checkLimit, PROFILE_LIMITS } from "@/lib/validation";
+import { safeLines } from "@/lib/ageSafety";
 import { useMemo, useState } from "react";
 import { useStore, SportPractice } from "@/lib/store";
 import { SPORTS, getSportById, SportInfo } from "@/lib/sports";
@@ -33,6 +35,7 @@ export const Sports = () => {
   const { store, addSport, removeSport } = useStore();
   const [pickerOpen, setPickerOpen] = useState(false);
   const [selectedSportId, setSelectedSportId] = useState<string>("");
+  const [sportSearch, setSportSearch] = useState("");
   const [level, setLevel] = useState<SportPractice["level"]>("intermediate");
   const [sessions, setSessions] = useState<number>(3);
   const [notes, setNotes] = useState("");
@@ -48,9 +51,32 @@ export const Sports = () => {
     [myPractices]
   );
 
+  const sessionsError = checkLimit(sessions, PROFILE_LIMITS.sessionsPerWeek);
+
+  // Searchable sport list. A typed name that isn't a built-in sport can be added as a custom sport.
+  const customName = sportSearch.trim().replace(/\s+/g, " ");
+  const customValue = `custom:${customName}`;
+  const alreadyKnown = (name: string) =>
+    SPORTS.some((s) => s.name.toLowerCase() === name.toLowerCase()) ||
+    myPractices.some((p) => (p.customName ?? "").toLowerCase() === name.toLowerCase());
+  const showCustomOption = customName.length > 0 && !alreadyKnown(customName);
+  const query = sportSearch.trim().toLowerCase();
+  const sportOptions = availableSports.filter((s) => !query || s.name.toLowerCase().includes(query));
+  const selectedSportLabel = selectedSportId.startsWith("custom:")
+    ? selectedSportId.slice("custom:".length)
+    : SPORTS.find((s) => s.id === selectedSportId)?.name ?? "";
+
   const submit = () => {
-    if (!selectedSportId) return;
-    addSport({ sportId: selectedSportId, level, sessionsPerWeek: sessions, notes: notes.trim() || undefined });
+    if (!selectedSportId || sessionsError) return;
+    if (selectedSportId.startsWith("custom:")) {
+      const name = selectedSportId.slice("custom:".length);
+      if (alreadyKnown(name)) return;
+      const id = `custom-${name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${Date.now().toString(36)}`;
+      addSport({ sportId: id, customName: name, level, sessionsPerWeek: sessions, notes: notes.trim() || undefined });
+    } else {
+      addSport({ sportId: selectedSportId, level, sessionsPerWeek: sessions, notes: notes.trim() || undefined });
+    }
+    setSportSearch("");
     setSelectedSportId("");
     setLevel("intermediate");
     setSessions(3);
@@ -87,20 +113,51 @@ export const Sports = () => {
               </DialogHeader>
               <div className="space-y-4">
                 <div className="space-y-2">
-                  <Label>Sport</Label>
-                  <Select value={selectedSportId} onValueChange={setSelectedSportId}>
-                    <SelectTrigger><SelectValue placeholder="Pick a sport" /></SelectTrigger>
-                    <SelectContent>
-                      {availableSports.map((s) => (
-                        <SelectItem key={s.id} value={s.id}>
-                          <span className="mr-2">{s.emoji}</span>{s.name}
-                        </SelectItem>
-                      ))}
-                      {availableSports.length === 0 && (
-                        <div className="px-3 py-2 text-sm text-muted-foreground">All sports added</div>
-                      )}
-                    </SelectContent>
-                  </Select>
+                  <Label htmlFor="sport-search">Sport</Label>
+                  {/* A visible, searchable list instead of a dropdown: about ten sports show at once. */}
+                  <Input
+                    id="sport-search"
+                    placeholder="Search, or type your own sport"
+                    value={sportSearch}
+                    onChange={(e) => setSportSearch(e.target.value)}
+                  />
+                  <div
+                    role="listbox"
+                    aria-label="Sports"
+                    className="max-h-[min(50vh,22rem)] overflow-y-auto rounded-xl border border-border/60 divide-y divide-border/40"
+                  >
+                    {showCustomOption && (
+                      <button
+                        type="button"
+                        role="option"
+                        aria-selected={selectedSportId === customValue}
+                        onClick={() => setSelectedSportId(customValue)}
+                        className={`w-full text-left px-3 py-2.5 text-sm ${selectedSportId === customValue ? "bg-primary-soft/60 font-medium" : "hover:bg-muted/40"}`}
+                      >
+                        ✏️ Add “{customName}” as a custom sport
+                      </button>
+                    )}
+                    {sportOptions.map((s) => (
+                      <button
+                        key={s.id}
+                        type="button"
+                        role="option"
+                        aria-selected={selectedSportId === s.id}
+                        onClick={() => setSelectedSportId(s.id)}
+                        className={`w-full text-left px-3 py-2.5 text-sm ${selectedSportId === s.id ? "bg-primary-soft/60 font-medium" : "hover:bg-muted/40"}`}
+                      >
+                        <span className="mr-2" aria-hidden>{s.emoji}</span>{s.name}
+                      </button>
+                    ))}
+                    {sportOptions.length === 0 && !showCustomOption && (
+                      <p className="px-3 py-2.5 text-sm text-muted-foreground">No sports match. Type a name to add your own.</p>
+                    )}
+                  </div>
+                  {selectedSportId && (
+                    <p className="text-xs text-muted-foreground">
+                      Selected: <span className="font-medium text-foreground">{selectedSportLabel}</span>
+                    </p>
+                  )}
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-2">
@@ -114,7 +171,8 @@ export const Sports = () => {
                   </div>
                   <div className="space-y-2">
                     <Label>Sessions / week</Label>
-                    <Input type="number" min={1} max={14} value={sessions} onChange={(e) => setSessions(+e.target.value)} />
+                    <Input type="number" min={0} max={14} value={sessions} aria-invalid={Boolean(sessionsError)} onChange={(e) => setSessions(+e.target.value)} />
+                    {sessionsError && <p role="alert" className="text-xs text-red-600 dark:text-red-400">{sessionsError}</p>}
                   </div>
                 </div>
                 <div className="space-y-2">
@@ -189,8 +247,8 @@ const CustomSportCard = ({ practice, onRemove }: { practice: SportPractice; onRe
           {practice.notes && <p className="text-xs text-muted-foreground mt-2 italic">"{practice.notes}"</p>}
         </div>
       </div>
-      <Button variant="ghost" size="sm" onClick={onRemove} className="text-muted-foreground hover:text-accent rounded-full">
-        <X className="h-4 w-4" />
+      <Button variant="ghost" size="sm" onClick={onRemove} aria-label={`Remove ${practice.customName ?? practice.sportId}`} className="text-muted-foreground hover:text-accent rounded-full">
+        <X className="h-4 w-4" aria-hidden />
       </Button>
     </div>
     <p className="text-sm text-muted-foreground">
@@ -208,6 +266,7 @@ const SportAdviceCard = ({
   info: SportInfo;
   onRemove: () => void;
 }) => {
+  const { store } = useStore();
   return (
     <Card className="p-5 sm:p-6 border-border/50 shadow-card rounded-3xl bg-card/80 backdrop-blur-sm">
       {/* Header */}
@@ -230,8 +289,8 @@ const SportAdviceCard = ({
             {practice.notes && <p className="text-xs text-muted-foreground mt-2 italic">"{practice.notes}"</p>}
           </div>
         </div>
-        <Button variant="ghost" size="sm" onClick={onRemove} className="text-muted-foreground hover:text-accent rounded-full">
-          <X className="h-4 w-4" />
+        <Button variant="ghost" size="sm" onClick={onRemove} aria-label={`Remove ${practice.customName ?? info?.name ?? "sport"}`} className="text-muted-foreground hover:text-accent rounded-full">
+          <X className="h-4 w-4" aria-hidden />
         </Button>
       </div>
 
@@ -247,7 +306,7 @@ const SportAdviceCard = ({
 
       <div className="grid sm:grid-cols-2 gap-4">
         <AdviceBlock icon={Dumbbell} title="Training" items={info.training} />
-        <AdviceBlock icon={Apple} title="Nutrition" items={info.nutrition} />
+        <AdviceBlock icon={Apple} title="Nutrition" items={safeLines(info.nutrition, store.profile?.age)} />
         <AdviceBlock icon={Moon} title="Recovery" items={info.recovery} />
         <AdviceBlock icon={StretchHorizontal} title="Mobility focus" items={info.mobility} compact />
       </div>

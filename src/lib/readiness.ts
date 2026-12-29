@@ -1,51 +1,88 @@
-import { DailyMetrics, Workout, FatigueEntry } from "./store";
+import { DailyMetrics, Workout } from "./store";
+import type { TodaySignals } from "./todaySignals";
 
+/**
+ * Readiness is only scored from numbers the user actually logged. A component
+ * with no data is null and is left out of the average. If nothing is logged,
+ * the whole score is null and the UI says "No data yet".
+ */
 export interface ReadinessScore {
-  overall: number; // 0-100
+  overall: number | null; // 0-100, null when nothing is logged
   components: {
-    sleep: number; // 0-100
-    fatigue: number; // 0-100
-    soreness: number; // 0-100
-    nutrition: number; // 0-100
-    mood: number; // 0-100
+    sleep: number | null;
+    fatigue: number | null;
+    soreness: number | null;
+    nutrition: number | null;
+    mood: number | null;
   };
   recommendation: string;
-  workoutType: "rest" | "easy" | "moderate" | "hard";
+  workoutType: "rest" | "easy" | "moderate" | "hard" | null;
+  /** True when the training suggestion was lowered to match today's advice verdict. */
+  capped: boolean;
   riskFactors: string[];
 }
 
+type Components = ReadinessScore["components"];
+
+const WEIGHTS: Record<keyof Components, number> = {
+  sleep: 0.25,
+  fatigue: 0.25,
+  soreness: 0.2,
+  nutrition: 0.15,
+  mood: 0.15,
+};
+
 export function calculateReadiness(
+  signals: TodaySignals,
   todaysMetrics: DailyMetrics | undefined,
-  latestFatigue: FatigueEntry | undefined,
-  recentWorkouts: Workout[]
+  recentWorkouts: Workout[],
+  adviceLevel: "green" | "amber" | "red" | "unknown" = "unknown",
 ): ReadinessScore {
-  const scores = {
-    sleep: calculateSleepScore(todaysMetrics?.sleepHours),
-    fatigue: calculateFatigueScore(latestFatigue?.fatigueLevel),
-    soreness: calculateSorenessScore(latestFatigue?.soreness || []),
+  const hasCheckIn = signals.fatigue !== null || signals.sleepQuality !== null || signals.soreZones.length > 0;
+  const components: Components = {
+    sleep: calculateSleepScore(signals.sleepHours),
+    fatigue: calculateFatigueScore(signals.fatigue),
+    soreness: hasCheckIn ? calculateSorenessScore(signals.soreZones) : null,
     nutrition: calculateNutritionScore(todaysMetrics),
     mood: calculateMoodScore(todaysMetrics?.mood),
   };
 
+  const available = (Object.keys(components) as (keyof Components)[]).filter((k) => components[k] !== null);
+  if (available.length === 0) {
+    return {
+      overall: null,
+      components,
+      recommendation: "No data yet. Log today's numbers or a check-in to see your readiness.",
+      workoutType: null,
+      capped: false,
+      riskFactors: [],
+    };
+  }
+
+  // Average only the components that have data, so a missing value never counts as a score.
+  const totalWeight = available.reduce((s, k) => s + WEIGHTS[k], 0);
   const overall = Math.round(
-    (scores.sleep * 0.25 + scores.fatigue * 0.25 + scores.soreness * 0.2 + scores.nutrition * 0.15 + scores.mood * 0.15)
+    available.reduce((s, k) => s + (components[k] as number) * WEIGHTS[k], 0) / totalWeight,
   );
 
-  const workoutType = getWorkoutRecommendation(overall);
-  const recommendation = getReadinessMessage(overall, workoutType);
-  const riskFactors = identifyRiskFactors(scores, recentWorkouts);
-
+  // The readiness score and the advice verdict must not contradict each other: a red advice verdict
+  // caps the training suggestion at easy, an amber one at moderate.
+  const raw = getWorkoutRecommendation(overall);
+  const ceiling = adviceLevel === "red" ? "easy" : adviceLevel === "amber" ? "moderate" : null;
+  const workoutType = ceiling && TRAINING_ORDER.indexOf(raw) > TRAINING_ORDER.indexOf(ceiling) ? ceiling : raw;
+  const capped = workoutType !== raw;
   return {
     overall,
-    components: scores,
-    recommendation,
+    components,
+    recommendation: getReadinessMessage(overall, workoutType),
     workoutType,
-    riskFactors,
+    capped,
+    riskFactors: identifyRiskFactors(components, recentWorkouts),
   };
 }
 
-function calculateSleepScore(sleepHours?: number): number {
-  if (!sleepHours) return 50;
+function calculateSleepScore(sleepHours: number | null): number | null {
+  if (sleepHours === null) return null;
   if (sleepHours >= 8 && sleepHours <= 9) return 100;
   if (sleepHours >= 7 && sleepHours < 8) return 85;
   if (sleepHours >= 6 && sleepHours < 7) return 70;
@@ -54,10 +91,10 @@ function calculateSleepScore(sleepHours?: number): number {
   return Math.max(0, 100 - Math.abs(sleepHours - 8) * 15);
 }
 
-function calculateFatigueScore(fatigueLevel?: number): number {
-  if (fatigueLevel === undefined) return 60;
+function calculateFatigueScore(fatigueLevel: number | null): number | null {
+  if (fatigueLevel === null) return null;
   // 1-10 scale, invert so low fatigue = high score
-  return Math.max(0, 100 - (fatigueLevel * 10));
+  return Math.max(0, 100 - fatigueLevel * 10);
 }
 
 function calculateSorenessScore(soreness: string[]): number {
@@ -67,26 +104,20 @@ function calculateSorenessScore(soreness: string[]): number {
   return 30;
 }
 
-function calculateNutritionScore(metrics?: DailyMetrics): number {
-  if (!metrics) return 60;
-  const hasProtein = metrics.proteinG && metrics.proteinG > 0;
-  const hasCarbs = metrics.carbG && metrics.carbG > 0;
-  const hasFats = metrics.fatG && metrics.fatG > 0;
-  const hasCalories = metrics.calories && metrics.calories > 0;
-
-  let score = 0;
-  if (hasProtein) score += 25;
-  if (hasCarbs) score += 25;
-  if (hasFats) score += 25;
-  if (hasCalories) score += 25;
-  return score || 60;
+function calculateNutritionScore(metrics?: DailyMetrics): number | null {
+  const parts = [metrics?.proteinG, metrics?.carbG, metrics?.fatG, metrics?.calories];
+  const logged = parts.filter((v) => typeof v === "number" && v > 0).length;
+  if (logged === 0) return null;
+  return logged * 25;
 }
 
-function calculateMoodScore(mood?: number): number {
-  if (!mood) return 60;
+function calculateMoodScore(mood?: number): number | null {
+  if (!mood) return null;
   // 1-5 scale
   return Math.round((mood / 5) * 100);
 }
+
+const TRAINING_ORDER: ("rest" | "easy" | "moderate" | "hard")[] = ["rest", "easy", "moderate", "hard"];
 
 function getWorkoutRecommendation(overall: number): "rest" | "easy" | "moderate" | "hard" {
   if (overall >= 80) return "hard";
@@ -103,13 +134,13 @@ function getReadinessMessage(overall: number, workoutType: string): string {
   return "Recovery day recommended. Your body needs rest.";
 }
 
-function identifyRiskFactors(scores: ReturnType<typeof calculateReadiness>["components"], recentWorkouts: Workout[]): string[] {
+function identifyRiskFactors(scores: Components, recentWorkouts: Workout[]): string[] {
   const risks: string[] = [];
 
-  if (scores.sleep < 50) risks.push("⚠️ Insufficient sleep — injury risk elevated");
-  if (scores.fatigue < 40) risks.push("⚠️ High fatigue — deload recommended");
-  if (scores.soreness < 50) risks.push("⚠️ Multiple sore areas — increase recovery");
-  if (scores.nutrition < 40) risks.push("⚠️ Poor nutrition tracking — fuel properly");
+  if (scores.sleep !== null && scores.sleep < 50) risks.push("⚠️ Insufficient sleep — injury risk elevated");
+  if (scores.fatigue !== null && scores.fatigue < 40) risks.push("⚠️ High fatigue — deload recommended");
+  if (scores.soreness !== null && scores.soreness < 50) risks.push("⚠️ Multiple sore areas — increase recovery");
+  if (scores.nutrition !== null && scores.nutrition < 40) risks.push("⚠️ Poor nutrition tracking — fuel properly");
 
   const heavyDaysLastWeek = recentWorkouts.filter((w) => w.intensity === "high").length;
   if (heavyDaysLastWeek >= 4) risks.push("⚠️ High training frequency — overtraining risk");

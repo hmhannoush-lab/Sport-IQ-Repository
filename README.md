@@ -2,15 +2,9 @@
 
 make a sports health app for everyone which includes health metrics and diets for people depending on their lifestyle also track the person's fatigue or injury to give them advice
 
-This project was built with [Lovable](https://lovable.dev).
+## Backend
 
-## Build with Lovable
-
-Continue developing this project in the [Lovable editor](https://lovable.dev/projects/501df81f-c28b-4efb-b74f-9667a7aa1cfd).
-
-- **Ship faster**: describe what you want to build and Lovable handles the code.
-- **Stay in sync**: every change made in Lovable is committed straight to this repository.
-- **Full ownership**: this code is yours. Push to `main` on GitHub and your changes sync back into Lovable, ready for your next prompt.
+Sport IQ runs on Firebase: Authentication for accounts, Firestore for synced data, and Firebase AI Logic (Gemini Developer API) for the AI coach and translation. To turn on the AI coach, open the Firebase console, go to AI Services > AI Logic, click "Get started" and choose the Gemini Developer API. Without it, the coach answers with built-in offline guidance.
 
 ## Development
 

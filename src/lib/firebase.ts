@@ -1,6 +1,12 @@
-import { initializeApp } from "firebase/app";
+import { initializeApp, type FirebaseApp } from "firebase/app";
 import { getAuth, Auth } from "firebase/auth";
 import { getFirestore, Firestore } from "firebase/firestore";
+import { initializeAppCheck, ReCaptchaEnterpriseProvider } from "firebase/app-check";
+
+declare global {
+  // eslint-disable-next-line no-var
+  var FIREBASE_APPCHECK_DEBUG_TOKEN: boolean | string | undefined;
+}
 
 // Firebase configuration
 // 🔑 To get these credentials:
@@ -18,7 +24,7 @@ const firebaseConfig = {
 };
 
 // Initialize Firebase
-let app;
+let app: FirebaseApp | undefined;
 let auth: Auth;
 let firestore: Firestore;
 
@@ -26,6 +32,20 @@ try {
   app = initializeApp(firebaseConfig);
   auth = getAuth(app);
   firestore = getFirestore(app);
+  // App Check protects the AI coach (Firebase AI Logic) from misuse. It turns on when a
+  // reCAPTCHA Enterprise site key is set. In local development a debug token is used
+  // instead: register the token printed in the browser console under
+  // Firebase console > App Check > Apps > Manage debug tokens.
+  const appCheckSiteKey = import.meta.env.VITE_RECAPTCHA_ENTERPRISE_SITE_KEY;
+  if (appCheckSiteKey) {
+    if (import.meta.env.DEV) {
+      globalThis.FIREBASE_APPCHECK_DEBUG_TOKEN = import.meta.env.VITE_APPCHECK_DEBUG_TOKEN || true;
+    }
+    initializeAppCheck(app, {
+      provider: new ReCaptchaEnterpriseProvider(appCheckSiteKey),
+      isTokenAutoRefreshEnabled: true,
+    });
+  }
   console.log("✅ Firebase initialized successfully");
 } catch (error) {
   console.warn("⚠️ Firebase not configured. Using localStorage only. Set environment variables to enable Firebase.");

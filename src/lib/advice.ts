@@ -1,7 +1,10 @@
-import { Profile, FatigueEntry, Workout, DailyMetrics, SportPractice, localDateKey } from "./store";
+import { Profile, Workout, DailyMetrics, SportPractice, localDateKey } from "./store";
 import { calcMacros, hydrationTargetMl, getSelectedSports } from "./health";
+import type { TodaySignals } from "./todaySignals";
+import { byAge, safeLines } from "./ageSafety";
 
-export type AdviceLevel = "green" | "amber" | "red";
+/** "unknown" = nothing logged today yet, so no verdict is given. */
+export type AdviceLevel = "green" | "amber" | "red" | "unknown";
 
 export interface TrainingRec {
   title: string;
@@ -81,15 +84,17 @@ function avgSleep(metrics: Record<string, DailyMetrics>, days: number) {
  */
 export function personalAdvice(
   profile: Profile,
-  latest: FatigueEntry | undefined,
+  signals: TodaySignals,
   workouts: Workout[],
   metrics: Record<string, DailyMetrics>,
   sports: SportPractice[] = [],
 ): PersonalAdvice {
-  const fatigue = latest?.fatigueLevel ?? 4;
-  const sleepQ = latest?.sleepQuality ?? 3;
-  const soreList = latest?.soreness ?? [];
-  const injuryText = (latest?.injuries ?? "").trim();
+  const hasCheckIn = signals.hasAnyData;
+  // Missing values score as neutral (0 points). They are never shown as real numbers.
+  const fatigue = signals.fatigue ?? 0;
+  const sleepQ = signals.sleepQuality ?? 3;
+  const soreList = signals.soreZones;
+  const injuryText = (signals.injuries ?? "").trim();
   const injuryArea = detectInjuryArea(injuryText);
 
   const load = recentLoad(workouts, 7);
@@ -110,23 +115,24 @@ export function personalAdvice(
   let level: AdviceLevel = "green";
   if (injuryArea || score >= 7 || fatigue >= 8) level = "red";
   else if (score >= 3.5 || fatigue >= 6) level = "amber";
+  if (!hasCheckIn) level = "unknown";
 
   // ---- Signal chips --------------------------------------------------------
-  const signals: PersonalAdvice["signals"] = [
+  const chips: PersonalAdvice["signals"] = [
     {
       label: "Fatigue",
-      value: `${fatigue}/10`,
-      tone: fatigue >= 7 ? "alert" : fatigue >= 5 ? "warning" : "good",
+      value: signals.fatigue === null ? "—" : `${fatigue}/10`,
+      tone: signals.fatigue === null ? "neutral" : fatigue >= 7 ? "alert" : fatigue >= 5 ? "warning" : "good",
     },
     {
       label: "Sleep quality",
-      value: `${sleepQ}/5`,
-      tone: sleepQ <= 2 ? "alert" : sleepQ === 3 ? "warning" : "good",
+      value: signals.sleepQuality === null ? "—" : `${sleepQ}/5`,
+      tone: signals.sleepQuality === null ? "neutral" : sleepQ <= 2 ? "alert" : sleepQ === 3 ? "warning" : "good",
     },
     {
       label: "Sore zones",
-      value: soreList.length ? `${soreList.length}` : "0",
-      tone: soreList.length >= 4 ? "alert" : soreList.length >= 2 ? "warning" : "good",
+      value: !hasCheckIn ? "—" : soreList.length ? `${soreList.length}` : "0",
+      tone: !hasCheckIn ? "neutral" : soreList.length >= 4 ? "alert" : soreList.length >= 2 ? "warning" : "good",
     },
     {
       label: "7d hard sessions",
@@ -295,7 +301,11 @@ export function personalAdvice(
         "Add omega-3 sources: fatty fish, walnuts, flaxseed, or algae oil.",
         "Colorful produce at every meal: berries, leafy greens, peppers — polyphenols help recovery.",
         "Slow carbs (oats, rice, sweet potato) to replenish glycogen without spiking insulin.",
-        "Reduce alcohol and ultra-processed foods — both blunt recovery.",
+        byAge(
+          profile.age,
+          "Reduce alcohol and ultra-processed foods — both blunt recovery.",
+          "Limit ultra-processed foods and sugary drinks — whole foods recover you faster.",
+        ),
       ],
       hydrationMl: hydroBase + 500,
       proteinG: Math.round(baseProtein * 1.15),
@@ -391,7 +401,9 @@ export function personalAdvice(
     ? ` for ${sportInfos.slice(0, 2).map((s) => s.name).join(" & ")}${sportInfos.length > 2 ? " +more" : ""}`
     : "";
   const summary =
-    level === "red"
+    level === "unknown"
+      ? "No data yet — log today's numbers or a check-in to get your plan."
+      : level === "red"
       ? injuryArea
         ? "Treat the injury first — train around it intelligently."
         : "Your body needs a real rest day to come back stronger."
@@ -399,5 +411,23 @@ export function personalAdvice(
       ? `Dial intensity back today and prioritize recovery${sportTag}.`
       : `You're well recovered — train as planned and fuel${sportTag}.`;
 
-  return { level, summary, signals, flags, training, diet, lifestyle };
+  // Without today's check-in, don't claim a verdict: drop verdict-based text and the training plan.
+  if (level === "unknown") {
+    training.length = 0;
+    flags.length = 0;
+    lifestyle.length = 0;
+    diet.why = "Log today's check-in to tune your fuel for the day.";
+  }
+
+  // Backstop: no restricted-substance wording ever reaches a user under the age threshold.
+  const age = profile.age;
+  return {
+    level,
+    summary,
+    signals: chips,
+    flags: safeLines(flags, age),
+    training,
+    diet: { ...diet, bullets: safeLines(diet.bullets, age) },
+    lifestyle: safeLines(lifestyle, age),
+  };
 }

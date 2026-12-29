@@ -1,8 +1,6 @@
-import { allergenLabels } from "@/lib/allergies";
 import { useEffect, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import { useStore, localDateKey } from "@/lib/store";
-import { SPORTS } from "@/lib/sports";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -10,12 +8,11 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Sparkles, Send, Loader2, Trash2, BookOpen, ExternalLink, FileText, FileDown, HeartPulse } from "lucide-react";
 import { downloadBibliographyCsv, printBibliographyPdf } from "@/lib/bibliography";
 import { NUTRITION_SOURCES, TRAINING_SOURCES, getRecoveryCitations } from "@/lib/evidence";
-import { tournamentContext } from "@/lib/tournament";
-import { coachToneInstruction } from "@/lib/motivation";
-import { formatHeight, formatWeight, unitLabels } from "@/lib/units";
-import { formatSets } from "@/lib/workoutSets";
 import { TournamentPlanner } from "@/components/TournamentPlanner";
 import { toast } from "@/hooks/use-toast";
+import { buildContext } from "@/lib/coachContext";
+import { isAiConfigured, streamCoachReply } from "@/lib/ai";
+import { offlineCoachReply } from "@/lib/offlineCoach";
 
 const COACH_SOURCES = [
   NUTRITION_SOURCES.acsmNutrition,
@@ -35,53 +32,12 @@ const SUGGESTIONS = [
   "How should I taper for my next tournament?",
 ];
 
-const CHAT_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/coach-chat`;
-
-function buildContext(store: ReturnType<typeof useStore>["store"]) {
-  const p = store.profile;
-  if (!p) return "";
-  const latestFatigue = store.fatigue[0];
-  const sportLines = store.sports.map((sp) => {
-    const info = SPORTS.find((s) => s.id === sp.sportId);
-    return `- ${info?.name ?? sp.sportId} (${sp.level}, ${sp.sessionsPerWeek}x/wk)${sp.notes ? ` — ${sp.notes}` : ""}`;
-  });
-  const units = store.preferences?.units ?? "metric";
-  const recentWorkouts = store.workouts.slice(0, 5).map(
-    (w) => `- ${w.date}: ${w.type} ${w.durationMin}min @ ${w.intensity}${w.sets?.length ? ` — ${formatSets(w.sets, units)}` : ""}`,
-  );
-  const allergyList = [
-    ...allergenLabels(store.healthBaseline?.allergies ?? []),
-    ...(store.healthBaseline?.allergyNotes?.trim() ? [store.healthBaseline.allergyNotes.trim()] : []),
-  ];
-  return [
-    `Name: ${p.name}, ${p.age}y ${p.sex}, ${formatHeight(p.heightCm, units)}/${formatWeight(p.weightKg, units)}`,
-    `Preferred units: ${units} (${Object.values(unitLabels(units)).join(", ")}) — use these in every answer.`,
-    coachToneInstruction(store.preferences?.motivationStyle),
-    `Lifestyle: ${p.lifestyle}, Diet: ${p.diet}, Goal: ${p.goal}`,
-    allergyList.length
-      ? `ALLERGIES / INTOLERANCES (never suggest these foods): ${allergyList.join(", ")}`
-      : "Allergies: none reported",
-    sportLines.length ? `Sports:\n${sportLines.join("\n")}` : "Sports: none logged",
-    tournamentContext(store.tournament),
-    latestFatigue
-      ? `Latest recovery: fatigue ${latestFatigue.fatigueLevel}/10, sleep ${latestFatigue.sleepQuality}/5, sore: ${latestFatigue.soreness.join(", ") || "none"}${latestFatigue.injuries ? `, injuries: ${latestFatigue.injuries}` : ""}`
-      : "No recovery check-in yet",
-    recentWorkouts.length ? `Recent workouts:\n${recentWorkouts.join("\n")}` : "",
-  ]
-    .filter(Boolean)
-    .join("\n");
-}
-
+// Gemini models offered by Firebase AI Logic (Gemini Developer API) that need no billing plan.
 type ModelId =
-  | "google/gemini-3.1-pro-preview"
-  | "google/gemini-3.5-flash"
-  | "google/gemini-3-flash-preview"
-  | "google/gemini-3.1-flash-lite-preview"
-  | "openai/gpt-5.5-pro"
-  | "openai/gpt-5.5"
-  | "openai/gpt-5.4"
-  | "openai/gpt-5.4-mini"
-  | "openai/gpt-5.4-nano";
+  | "gemini-4-hydrogen"
+  | "gemini-3.8-flash"
+  | "gemini-3.5-flash"
+  | "gemini-3.5-flash-lite";
 
 type Tier = "Flagship" | "Balanced" | "Lightning";
 const TIER_STYLES: Record<Tier, string> = {
@@ -93,7 +49,7 @@ const TIER_STYLES: Record<Tier, string> = {
 type ModelInfo = {
   id: ModelId;
   label: string;
-  provider: "Google" | "OpenAI";
+  provider: "Google";
   rank: number; // overall capability rank, 1 = best
   tier: Tier;
   speed: 1 | 2 | 3 | 4 | 5; // 5 = fastest
@@ -103,17 +59,12 @@ type ModelInfo = {
   bestFor: string;
 };
 
-// Latest model from each family, ordered by overall capability.
+// Ordered by overall capability. All run through Firebase AI Logic.
 const MODELS: ModelInfo[] = [
-  { id: "openai/gpt-5.5-pro",                   label: "GPT-5.5 Pro",            provider: "OpenAI", rank: 1, tier: "Flagship",  speed: 1, reasoning: 5, cost: "$$$", blurb: "OpenAI's most capable model — premium extended reasoning for the hardest problems.", bestFor: "Long-horizon planning, intricate injury reasoning, nuanced nutrition." },
-  { id: "openai/gpt-5.5",                       label: "GPT-5.5",                provider: "OpenAI", rank: 2, tier: "Flagship",  speed: 2, reasoning: 5, cost: "$$$", blurb: "State-of-the-art reasoning, coding and instruction following.", bestFor: "Multi-week training blocks, deep diet questions." },
-  { id: "google/gemini-3.1-pro-preview",        label: "Gemini 3.1 Pro",         provider: "Google", rank: 3, tier: "Flagship",  speed: 2, reasoning: 5, cost: "$$$", blurb: "Google's newest flagship preview — huge context + strong multimodal reasoning.", bestFor: "Photos of meals or form, long check-in history." },
-  { id: "openai/gpt-5.4",                       label: "GPT-5.4",                provider: "OpenAI", rank: 4, tier: "Flagship",  speed: 2, reasoning: 5, cost: "$$$", blurb: "Advanced reasoning model with adjustable depth — great at multi-step analysis.", bestFor: "Periodization, structured plans, tradeoffs." },
-  { id: "openai/gpt-5.4-mini",                  label: "GPT-5.4 Mini",           provider: "OpenAI", rank: 5, tier: "Balanced",  speed: 4, reasoning: 4, cost: "$$",  blurb: "Smaller, faster GPT-5.4 — strong reasoning at lower cost.", bestFor: "Everyday coaching, quick plan tweaks." },
-  { id: "google/gemini-3.5-flash",              label: "Gemini 3.5 Flash",       provider: "Google", rank: 6, tier: "Balanced",  speed: 5, reasoning: 4, cost: "$$",  blurb: "High-efficiency Gemini — fast coding, reasoning and agentic workflows.", bestFor: "Snappy multi-turn chat with solid depth." },
-  { id: "google/gemini-3-flash-preview",        label: "Gemini 3 Flash",         provider: "Google", rank: 7, tier: "Balanced",  speed: 5, reasoning: 4, cost: "$$",  blurb: "Fast next-gen Flash preview — recommended default.", bestFor: "Best speed/quality tradeoff for daily use." },
-  { id: "openai/gpt-5.4-nano",                  label: "GPT-5.4 Nano",           provider: "OpenAI", rank: 8, tier: "Lightning", speed: 5, reasoning: 3, cost: "$",   blurb: "Fastest and cheapest GPT-5.4 — built for speed-sensitive asks.", bestFor: "Quick lookups, short summaries." },
-  { id: "google/gemini-3.1-flash-lite-preview", label: "Gemini 3.1 Flash Lite",  provider: "Google", rank: 9, tier: "Lightning", speed: 5, reasoning: 2, cost: "$",   blurb: "Cost-efficient preview — high-volume classification, summarization, extraction.", bestFor: "Tiny tasks, single-fact answers." },
+  { id: "gemini-4-hydrogen",     label: "Gemini 4 Hydrogen",     provider: "Google", rank: 1, tier: "Flagship",  speed: 3, reasoning: 5, cost: "$$", blurb: "Google's stable general-use Gemini model — recommended default.", bestFor: "Training plans, injury questions, nutrition detail." },
+  { id: "gemini-3.8-flash",      label: "Gemini 3.8 Flash",      provider: "Google", rank: 2, tier: "Balanced",  speed: 4, reasoning: 4, cost: "$$", blurb: "Fast Flash model with solid reasoning.", bestFor: "Everyday coaching and quick plan tweaks." },
+  { id: "gemini-3.5-flash",      label: "Gemini 3.5 Flash",      provider: "Google", rank: 3, tier: "Balanced",  speed: 5, reasoning: 3, cost: "$",  blurb: "Earlier Flash model, quick responses.", bestFor: "Snappy multi-turn chat." },
+  { id: "gemini-3.5-flash-lite", label: "Gemini 3.5 Flash Lite", provider: "Google", rank: 4, tier: "Lightning", speed: 5, reasoning: 2, cost: "$",  blurb: "Smallest, fastest option.", bestFor: "Quick lookups and short answers." },
 ];
 
 const Dots = ({ value, color }: { value: number; color: string }) => (
@@ -141,7 +92,7 @@ export const Coach = () => {
   const [messages, setMessages] = useState<Msg[]>([]);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
-  const [model, setModel] = useState<ModelId>("google/gemini-3-flash-preview");
+  const [model, setModel] = useState<ModelId>("gemini-4-hydrogen");
   const scrollRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -155,61 +106,42 @@ export const Coach = () => {
     const next = [...messages, userMsg];
     setMessages(next);
     setInput("");
+    // Answers with built-in guidance when the AI can't be used. If a partial reply already
+    // streamed in, it is replaced rather than duplicated.
+    const answerOffline = () => {
+      const reply = offlineCoachReply(trimmed, store);
+      setMessages((m) => {
+        const last = m[m.length - 1];
+        return last?.role === "assistant" ? [...m.slice(0, -1), { role: "assistant", content: reply }] : [...m, { role: "assistant", content: reply }];
+      });
+    };
+    if (!isAiConfigured()) {
+      answerOffline();
+      return;
+    }
     setLoading(true);
 
     try {
-      const resp = await fetch(CHAT_URL, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY}`,
-        },
-        body: JSON.stringify({ messages: next, context: buildContext(store), model }),
+      let started = false;
+      await streamCoachReply(next, buildContext(store), model, (soFar) => {
+        // Decided outside the updater so the updater stays pure (React may call it twice).
+        const first = !started;
+        started = true;
+        setMessages((m) =>
+          first
+            ? [...m, { role: "assistant", content: soFar }]
+            : m.map((msg, i) => (i === m.length - 1 ? { ...msg, content: soFar } : msg)),
+        );
       });
-
-      if (!resp.ok || !resp.body) {
-        if (resp.status === 429) toast({ title: "Slow down", description: "Too many requests — try again in a moment." });
-        else if (resp.status === 402) toast({ title: "AI credits exhausted", description: "Add credits in Workspace settings." });
-        else toast({ title: "Coach is unavailable", description: "Please try again." });
-        setLoading(false);
-        return;
-      }
-
-      const reader = resp.body.getReader();
-      const decoder = new TextDecoder();
-      let buf = "";
-      let acc = "";
-      let done = false;
-      setMessages((m) => [...m, { role: "assistant", content: "" }]);
-
-      while (!done) {
-        const { done: d, value } = await reader.read();
-        if (d) break;
-        buf += decoder.decode(value, { stream: true });
-        let nl: number;
-        while ((nl = buf.indexOf("\n")) !== -1) {
-          let line = buf.slice(0, nl);
-          buf = buf.slice(nl + 1);
-          if (line.endsWith("\r")) line = line.slice(0, -1);
-          if (!line.startsWith("data: ")) continue;
-          const json = line.slice(6).trim();
-          if (json === "[DONE]") { done = true; break; }
-          try {
-            const parsed = JSON.parse(json);
-            const delta = parsed.choices?.[0]?.delta?.content;
-            if (delta) {
-              acc += delta;
-              setMessages((m) => m.map((msg, i) => i === m.length - 1 ? { ...msg, content: acc } : msg));
-            }
-          } catch {
-            buf = line + "\n" + buf;
-            break;
-          }
-        }
-      }
     } catch (e) {
       console.error(e);
-      toast({ title: "Network error", description: "Couldn't reach the coach." });
+      // No connection, AI Logic not enabled, quota reached or a dropped stream:
+      // answer from built-in guidance so the coach still responds.
+      answerOffline();
+      toast({
+        title: typeof navigator !== "undefined" && !navigator.onLine ? "Coach is offline" : "AI coach unavailable",
+        description: "Showing built-in guidance. Try again later for personalised AI coaching.",
+      });
     } finally {
       setLoading(false);
     }
@@ -241,10 +173,10 @@ export const Coach = () => {
                 <SelectItem key={m.id} value={m.id} className="text-xs py-3">
                   <div className="flex flex-col gap-1 w-full">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <span className="text-[10px] font-mono text-muted-foreground tabular-nums w-5">#{m.rank}</span>
                       <span className="font-medium">{m.label}</span>
-                      <span className={`text-[9px] uppercase tracking-wider px-1.5 py-0.5 rounded-full border ${TIER_STYLES[m.tier]}`}>
-                        {m.tier}
+                      {/* Plain-language speed label instead of a rank and tier */}
+                      <span className="text-[9px] uppercase tracking-wider px-1.5 py-0.5 rounded-full border border-border text-muted-foreground">
+                        {m.speed >= 4 ? "Fast" : "Smart"}
                       </span>
                       <span className="text-[10px] text-muted-foreground ml-auto">{m.provider}</span>
                     </div>
@@ -346,7 +278,7 @@ export const Coach = () => {
               className="resize-none min-h-[44px] max-h-32 rounded-xl"
               disabled={loading}
             />
-            <Button type="submit" disabled={loading || !input.trim()} size="icon" className="rounded-xl h-11 w-11 shrink-0">
+            <Button type="submit" disabled={loading || !input.trim()} size="icon" aria-label="Send message" className="rounded-xl h-11 w-11 shrink-0">
               {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
             </Button>
           </form>
@@ -388,7 +320,6 @@ export const Coach = () => {
           </div>
         </div>
       </Card>
-
 
       <Card className="p-5 border-border/50 shadow-card rounded-2xl bg-card/80">
         <div className="flex items-start gap-3">

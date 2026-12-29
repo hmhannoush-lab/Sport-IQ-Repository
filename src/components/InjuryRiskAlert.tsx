@@ -1,18 +1,21 @@
 import { useStore } from "@/lib/store";
 import { analyzeInjuryRisk } from "@/lib/injuryRiskAnalysis";
+import { resolveTodaySignals } from "@/lib/todaySignals";
 import { Card } from "@/components/ui/card";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { AlertTriangle, AlertCircle, TrendingUp, Calendar } from "lucide-react";
 
 export const InjuryRiskAlert = () => {
   const { store } = useStore();
-  const latestFatigue = store.fatigue[0];
+  const signals = resolveTodaySignals(store);
+  // No risk verdict until today has data, so this card never disagrees with the 'no data yet' cards.
+  if (!signals.hasAnyData) return null;
 
   const injuryRisk = analyzeInjuryRisk(
     store.workouts,
     store.fatigue,
     store.metrics,
-    latestFatigue?.soreness || []
+    signals.soreZones
   );
 
   if (injuryRisk.overallRisk < 30) return null; // Don't show if risk is minimal

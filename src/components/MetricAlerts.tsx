@@ -120,10 +120,22 @@ export const MetricAlerts = () => {
                   step={def.step}
                   onChange={(e) => {
                     const v = Number(e.target.value);
-                    if (!Number.isNaN(v)) update(def.key, { threshold: v });
+                    if (e.target.value.trim() !== "" && Number.isFinite(v)) update(def.key, { threshold: v });
                   }}
-                  className="h-9 w-28 rounded-xl"
+                  // Typing passes through values on the way (e.g. "4" before "45"), so the
+                  // threshold is pulled back into its allowed range when the box loses focus.
+                  onBlur={() => {
+                    const clamped = Math.min(def.max, Math.max(def.min, rule.threshold));
+                    if (clamped !== rule.threshold) update(def.key, { threshold: clamped });
+                  }}
+                  aria-invalid={rule.threshold < def.min || rule.threshold > def.max}
+                  className={`h-9 w-28 rounded-xl ${rule.threshold < def.min || rule.threshold > def.max ? "border-destructive" : ""}`}
                 />
+                {(rule.threshold < def.min || rule.threshold > def.max) && (
+                  <span className="text-[11px] text-destructive">
+                    Use {def.min}–{def.max}
+                  </span>
+                )}
                 <span className="text-xs text-muted-foreground">{def.unit || "count"}</span>
               </div>
             );

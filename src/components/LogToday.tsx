@@ -9,28 +9,43 @@ import { useUnits, displayWater, displayWeight, kgFrom, type Units } from "@/lib
 import { Plus, Check, History, ChevronDown } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { MetricHistoryCharts } from "./MetricHistoryCharts";
+import { checkMetric, METRIC_LIMITS } from "@/lib/validation";
 
 const FIELDS: {
   key: "sleepHours" | "steps" | "activeMinutes" | "restingHr" | "weightKg" | "calories" | "proteinG" | "fatigueLevel" | "soreness";
   label: string;
+  /** An example, shown lighter. It is never saved. */
   placeholder: string;
   step?: string;
 }[] = [
-  { key: "sleepHours", label: "Sleep (h)", placeholder: "7.5", step: "0.1" },
-  { key: "steps", label: "Steps", placeholder: "8200" },
-  { key: "activeMinutes", label: "Active min", placeholder: "45" },
-  { key: "restingHr", label: "Resting HR", placeholder: "58" },
-  { key: "weightKg", label: "Weight", placeholder: "72.4", step: "0.1" },
-  { key: "calories", label: "Calories", placeholder: "2100" },
-  { key: "proteinG", label: "Protein (g)", placeholder: "120" },
-  { key: "fatigueLevel", label: "Fatigue 1–10", placeholder: "4" },
-  { key: "soreness", label: "Soreness 1–10", placeholder: "3" },
+  { key: "sleepHours", label: "Sleep (h)", placeholder: "e.g. 7.5", step: "0.1" },
+  { key: "steps", label: "Steps", placeholder: "e.g. 8200" },
+  { key: "activeMinutes", label: "Active min", placeholder: "e.g. 45" },
+  { key: "restingHr", label: "Resting HR", placeholder: "e.g. 58" },
+  { key: "weightKg", label: "Weight", placeholder: "e.g. 72.4", step: "0.1" },
+  { key: "calories", label: "Calories", placeholder: "e.g. 2100" },
+  { key: "proteinG", label: "Protein (g)", placeholder: "e.g. 120" },
+  { key: "fatigueLevel", label: "Fatigue 1–10", placeholder: "e.g. 4" },
+  { key: "soreness", label: "Soreness 1–10", placeholder: "e.g. 3" },
 ];
 
 /** Weight is stored in kg but shown and typed in the user's units. */
 const toShown = (key: string, v: number, u: Units) => (key === "weightKg" ? displayWeight(v, u) : v);
 const labelFor = (f: (typeof FIELDS)[number], u: Units) =>
   f.key === "weightKg" ? `Weight (${u === "imperial" ? "lb" : "kg"})` : f.label;
+
+/** Range check for one typed value. Returns a message for the user, or null when it's fine. */
+const fieldMessage = (key: string, n: number, u: Units): string | null => {
+  if (key === "weightKg") {
+    const kg = kgFrom(n, u);
+    const lo = Math.round(displayWeight(METRIC_LIMITS.weightKg.min, u));
+    const hi = Math.round(displayWeight(METRIC_LIMITS.weightKg.max, u));
+    return kg < METRIC_LIMITS.weightKg.min || kg > METRIC_LIMITS.weightKg.max
+      ? `Weight must be between ${lo} and ${hi} ${u === "imperial" ? "lb" : "kg"}.`
+      : null;
+  }
+  return checkMetric(key, n);
+};
 
 export const LogToday = () => {
   const { store, upsertMetrics } = useStore();
@@ -44,27 +59,47 @@ export const LogToday = () => {
     initial[f.key] = v ? String(toShown(f.key, v, units)) : "";
   });
   const [values, setValues] = useState(initial);
+  const [errors, setErrors] = useState<Record<string, string>>({});
 
-  const set = (k: string, v: string) => setValues((s) => ({ ...s, [k]: v }));
+  const set = (k: string, v: string) => {
+    setValues((s) => ({ ...s, [k]: v }));
+    setErrors((e) => (e[k] ? { ...e, [k]: "" } : e));
+  };
 
   const save = () => {
     const patch: Record<string, number> = {};
+    const problems: Record<string, string> = {};
     let count = 0;
     FIELDS.forEach((f) => {
       const raw = values[f.key];
-      if (raw && raw.trim() !== "") {
-        const n = parseFloat(raw);
-        if (!Number.isNaN(n)) {
-          patch[f.key] = f.key === "weightKg" ? kgFrom(n, units) : n;
-          count++;
-        }
+      // Blank boxes are skipped on purpose: they mean "not logged today".
+      if (!raw || raw.trim() === "") return;
+      const n = Number(raw.trim());
+      if (Number.isNaN(n)) {
+        problems[f.key] = "Enter a number.";
+        return;
       }
+      const message = fieldMessage(f.key, n, units);
+      if (message) {
+        problems[f.key] = message;
+        return;
+      }
+      patch[f.key] = f.key === "weightKg" ? kgFrom(n, units) : n;
+      count++;
     });
+    if (Object.keys(problems).length > 0) {
+      // Nothing is saved until every typed value is in range, so no half-checked day is stored.
+      setErrors(problems);
+      toast({ title: "Check the highlighted numbers", description: "Fix them and save again. Nothing was saved yet." });
+      return;
+    }
     if (count === 0) {
       toast({ title: "Nothing to save", description: "Enter at least one value to log today." });
       return;
     }
     upsertMetrics(todayKey(), patch);
+    // Ask the AI coach for recommendations based on everything logged for today.
+    window.dispatchEvent(new CustomEvent("sport-iq:metrics-saved", { detail: { metrics: { ...(store.metrics[todayKey()] ?? {}), ...patch } } }));
     toast({ title: "Saved", description: `${count} metric${count === 1 ? "" : "s"} logged for today.` });
   };
 
@@ -139,8 +174,15 @@ export const LogToday = () => {
               placeholder={f.placeholder}
               value={values[f.key]}
               onChange={(e) => set(f.key, e.target.value)}
+              aria-invalid={Boolean(errors[f.key])}
+              aria-describedby={errors[f.key] ? `log-${f.key}-error` : undefined}
               className="bg-background/60"
             />
+            {errors[f.key] && (
+              <p id={`log-${f.key}-error`} role="alert" className="text-xs text-red-600 dark:text-red-400">
+                {errors[f.key]}
+              </p>
+            )}
           </div>
         ))}
       </div>

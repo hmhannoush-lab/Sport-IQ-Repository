@@ -176,12 +176,20 @@
     -webkit-background-clip: text;
     background-clip: text;
     -webkit-text-fill-color: transparent;
+    /* Gradient text is painted only inside its box, so italic letters that lean
+       past the edge (the last letter of a title) were clipped. Give them room. */
+    display: inline-block;
+    padding-right: 0.15em;
+    margin-right: -0.15em;
   }
   .text-gradient-warm {
     background: linear-gradient(135deg, hsl(18 55% 55%), hsl(45 80% 50%));
     -webkit-background-clip: text;
     background-clip: text;
     -webkit-text-fill-color: transparent;
+    display: inline-block;
+    padding-right: 0.15em;
+    margin-right: -0.15em;
   }
   .glass {
     background: hsl(40 40% 98% / 0.6);

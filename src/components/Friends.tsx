@@ -440,7 +440,7 @@ export const Friends = () => {
                       </SelectContent>
                     </Select>
                     <span className="rounded-full bg-primary/10 text-primary px-2.5 py-0.5 text-xs font-medium">{leader}</span>
-                    <Button variant="ghost" size="icon" className="h-8 w-8 rounded-full text-muted-foreground hover:text-destructive" onClick={() => removeFriend(f.id)}>
+                    <Button variant="ghost" size="icon" aria-label="Remove friend" className="h-8 w-8 rounded-full text-muted-foreground hover:text-destructive" onClick={() => removeFriend(f.id)}>
                       <Trash2 className="h-4 w-4" />
                     </Button>
                   </div>

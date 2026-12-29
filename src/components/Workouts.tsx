@@ -1,7 +1,9 @@
 import { useState } from "react";
 import { todayKey, useStore, Workout, WorkoutSet, WorkoutTemplate } from "@/lib/store";
 import { EXERCISES } from "@/lib/exercises";
-import { useUnits, kgFrom } from "@/lib/units";
+import { SuggestInput } from "@/components/ui/suggest-input";
+import { useUnits, kgFrom, displayWeight } from "@/lib/units";
+import { WORKOUT_LIMITS, checkLimit, checkLimitShown, checkPastDate, parseNumber } from "@/lib/validation";
 import { bestOneRepMaxes, formatSets, totalVolumeKg } from "@/lib/workoutSets";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -10,9 +12,12 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dumbbell, Trash2, Flame, Plus, Copy, X, Repeat, Bookmark } from "lucide-react";
 import { toast } from "sonner";
+import { SeeMore } from "./SeeMore";
 import { ExerciseLibrary } from "./ExerciseLibrary";
 import { TrainingLoad } from "./TrainingLoad";
 import { PersonalRecords } from "./PersonalRecords";
+
+const EXERCISE_NAMES = Array.from(new Set(EXERCISES.map((e) => e.name)));
 
 const TYPES = ["Run", "Walk", "Cycle", "Swim", "Strength", "Yoga", "HIIT", "Pilates", "Sports", "Other"];
 
@@ -20,7 +25,8 @@ export const Workouts = () => {
   const { store, addWorkout, deleteWorkout, addTemplate, deleteTemplate } = useStore();
   const { units, labels, weight } = useUnits();
   const [type, setType] = useState("Run");
-  const [duration, setDuration] = useState(30);
+  // Kept as typed text so a cleared box isn't silently saved as 0 minutes.
+  const [duration, setDuration] = useState("30");
   const [intensity, setIntensity] = useState<Workout["intensity"]>("medium");
   const [notes, setNotes] = useState("");
   const [date, setDate] = useState(todayKey());
@@ -30,21 +36,37 @@ export const Workouts = () => {
   const [setWeight, setSetWeight] = useState("");
   const [templateName, setTemplateName] = useState("");
 
+  const weightLabel = units === "imperial" ? "lb" : "kg";
+  const repsError = setReps.trim() ? checkLimit(parseNumber(setReps), WORKOUT_LIMITS.reps) : null;
+  const setWeightError = setWeight.trim()
+    ? checkLimitShown(kgFrom(parseNumber(setWeight), units), WORKOUT_LIMITS.setWeightKg, (kg) => displayWeight(kg, units), weightLabel)
+    : null;
+  const durationError = checkLimit(parseNumber(duration), WORKOUT_LIMITS.durationMin);
+  const dateError = checkPastDate(date, todayKey());
+
   const addSet = () => {
     const exercise = setExercise.trim();
-    const reps = parseInt(setReps, 10);
-    const w = parseFloat(setWeight);
-    if (!exercise || !(reps > 0)) {
+    if (!exercise || !setReps.trim()) {
       toast.error("Add an exercise and at least 1 rep.");
       return;
     }
-    setSets([...sets, { exercise, reps, weightKg: w > 0 ? kgFrom(w, units) : undefined }]);
+    const problem = repsError ?? setWeightError;
+    if (problem) {
+      toast.error(problem);
+      return;
+    }
+    if (sets.length >= WORKOUT_LIMITS.maxSets) {
+      toast.error(`A session can hold up to ${WORKOUT_LIMITS.maxSets} sets.`);
+      return;
+    }
+    const w = setWeight.trim() ? kgFrom(parseNumber(setWeight), units) : 0;
+    setSets([...sets, { exercise, reps: parseNumber(setReps), weightKg: w > 0 ? w : undefined }]);
   };
 
   /** Loads a template or past session into the form so it can be tweaked before saving. */
   const load = (src: Pick<WorkoutTemplate, "type" | "durationMin" | "intensity" | "sets">, label: string) => {
     setType(src.type);
-    setDuration(src.durationMin);
+    setDuration(String(src.durationMin));
     setIntensity(src.intensity);
     setSets(src.sets ?? []);
     setDate(todayKey());
@@ -52,7 +74,12 @@ export const Workouts = () => {
   };
 
   const submit = () => {
-    addWorkout({ date, type, durationMin: duration, intensity, notes, sets: sets.length ? sets : undefined });
+    const problem = durationError ?? dateError;
+    if (problem) {
+      toast.error(problem);
+      return;
+    }
+    addWorkout({ date, type, durationMin: parseNumber(duration), intensity, notes, sets: sets.length ? sets : undefined });
     setNotes("");
     setSets([]);
   };
@@ -63,7 +90,11 @@ export const Workouts = () => {
       toast.error("Give the template a name first.");
       return;
     }
-    addTemplate({ name, type, durationMin: duration, intensity, sets: sets.length ? sets : undefined });
+    if (durationError) {
+      toast.error(durationError);
+      return;
+    }
+    addTemplate({ name, type, durationMin: parseNumber(duration), intensity, sets: sets.length ? sets : undefined });
     setTemplateName("");
     toast.success(`Template "${name}" saved`);
   };
@@ -79,6 +110,11 @@ export const Workouts = () => {
     medium: "bg-highlight/40 text-foreground",
     high: "bg-accent/20 text-accent",
   };
+
+  const [showAllSessions, setShowAllSessions] = useState(false);
+  const SESSIONS_SHOWN = 5;
+  const sessionsToShow = showAllSessions ? store.workouts : store.workouts.slice(0, SESSIONS_SHOWN);
+
 
   return (
     <div className="space-y-6 animate-fade-up">
@@ -98,9 +134,11 @@ export const Workouts = () => {
         </Card>
       </div>
 
-      <TrainingLoad />
+      <SeeMore label="Training load, exercises & records" hint="Charts, the exercise library and personal bests">
+        <TrainingLoad />
 
-      <ExerciseLibrary />
+        <ExerciseLibrary />
+      </SeeMore>
 
       <Card className="p-5 sm:p-6 border-border/50 shadow-card">
         <h3 className="font-display text-xl mb-4 flex items-center gap-2">
@@ -145,7 +183,17 @@ export const Workouts = () => {
           </div>
           <div className="space-y-1.5">
             <Label className="text-xs">Duration (min)</Label>
-            <Input type="number" min={5} value={duration} onChange={(e) => setDuration(+e.target.value)} />
+            <Input
+              type="number"
+              inputMode="numeric"
+              min={WORKOUT_LIMITS.durationMin.min}
+              max={WORKOUT_LIMITS.durationMin.max}
+              value={duration}
+              onChange={(e) => setDuration(e.target.value)}
+              aria-invalid={Boolean(durationError)}
+              className={durationError ? "border-destructive" : undefined}
+            />
+            {durationError && <p className="text-[11px] text-destructive">{durationError}</p>}
           </div>
           <div className="space-y-1.5">
             <Label className="text-xs">Intensity</Label>
@@ -160,7 +208,15 @@ export const Workouts = () => {
           </div>
           <div className="space-y-1.5">
             <Label className="text-xs">Date</Label>
-            <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+            <Input
+              type="date"
+              value={date}
+              max={todayKey()}
+              onChange={(e) => setDate(e.target.value)}
+              aria-invalid={Boolean(dateError)}
+              className={dateError ? "border-destructive" : undefined}
+            />
+            {dateError && <p className="text-[11px] text-destructive">{dateError}</p>}
           </div>
         </div>
 
@@ -171,18 +227,35 @@ export const Workouts = () => {
           <div className="grid grid-cols-[1fr_4.5rem_5.5rem] sm:grid-cols-[1fr_5rem_6rem_auto] gap-2 items-end">
             <div className="space-y-1">
               <Label className="text-[11px] text-muted-foreground">Exercise</Label>
-              <Input list="set-exercises" value={setExercise} onChange={(e) => setSetExercise(e.target.value)} placeholder="e.g. Back squat" />
-              <datalist id="set-exercises">
-                {EXERCISES.map((e) => <option key={e.id} value={e.name} />)}
-              </datalist>
+              <SuggestInput value={setExercise} onValueChange={setSetExercise} options={EXERCISE_NAMES} placeholder="e.g. Back squat" aria-label="Exercise" />
             </div>
             <div className="space-y-1">
               <Label className="text-[11px] text-muted-foreground">Reps</Label>
-              <Input type="number" inputMode="numeric" min={1} value={setReps} onChange={(e) => setSetReps(e.target.value)} placeholder="8" />
+              <Input
+                type="number"
+                inputMode="numeric"
+                min={WORKOUT_LIMITS.reps.min}
+                max={WORKOUT_LIMITS.reps.max}
+                value={setReps}
+                onChange={(e) => setSetReps(e.target.value)}
+                placeholder="8"
+                aria-invalid={Boolean(repsError)}
+                className={repsError ? "border-destructive" : undefined}
+              />
             </div>
             <div className="space-y-1">
               <Label className="text-[11px] text-muted-foreground">Weight ({labels.weight})</Label>
-              <Input type="number" inputMode="decimal" min={0} step="0.5" value={setWeight} onChange={(e) => setSetWeight(e.target.value)} placeholder="Body" />
+              <Input
+                type="number"
+                inputMode="decimal"
+                min={0}
+                step="0.5"
+                value={setWeight}
+                onChange={(e) => setSetWeight(e.target.value)}
+                placeholder="Body"
+                aria-invalid={Boolean(setWeightError)}
+                className={setWeightError ? "border-destructive" : undefined}
+              />
             </div>
             <Button variant="outline" onClick={addSet} className="col-span-3 sm:col-span-1">
               <Plus className="h-4 w-4 mr-1" /> Add set
@@ -225,8 +298,6 @@ export const Workouts = () => {
         </div>
       </Card>
 
-      <PersonalRecords />
-
       <div className="space-y-2">
         {store.workouts.length === 0 ? (
           <Card className="p-10 text-center border-dashed border-border/60 shadow-none bg-transparent">
@@ -234,7 +305,7 @@ export const Workouts = () => {
             <p className="text-muted-foreground">No workouts yet — log your first session above.</p>
           </Card>
         ) : (
-          store.workouts.map((w) => {
+          sessionsToShow.map((w) => {
             const e1rms = Object.entries(bestOneRepMaxes(w.sets ?? []));
             return (
               <Card key={w.id} className="p-4 border-border/50 shadow-card flex items-center gap-4">
@@ -267,7 +338,21 @@ export const Workouts = () => {
             );
           })
         )}
+        {store.workouts.length > SESSIONS_SHOWN && (
+          <Button
+            variant="outline"
+            className="w-full rounded-full"
+            aria-expanded={showAllSessions}
+            onClick={() => setShowAllSessions((v) => !v)}
+          >
+            {showAllSessions ? "Show fewer sessions" : `Show all ${store.workouts.length} sessions`}
+          </Button>
+        )}
       </div>
+
+      <SeeMore label="Personal records" hint="Your best lifts and times">
+        <PersonalRecords />
+      </SeeMore>
     </div>
   );
 };

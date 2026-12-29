@@ -14,7 +14,7 @@ import type { LucideIcon } from "lucide-react";
 import { getQuietHours, setQuietHours, isQuietNow } from "@/lib/quietHours";
 import { useTheme } from "@/hooks/use-theme";
 import { useFontPrefs } from "@/hooks/use-font-prefs";
-import { useLanguage, type LanguageCode } from "@/hooks/use-language";
+import { useLanguage, LANGUAGE_SETTINGS_ENABLED, type LanguageCode } from "@/hooks/use-language";
 import { loadFont } from "@/lib/fonts";
 import { useT } from "@/lib/i18n";
 import { downloadText, metricsCsv, workoutsCsv } from "@/lib/exportFiles";
@@ -192,6 +192,7 @@ export const Settings = () => {
               />
             </AccordionTrigger>
             <AccordionContent className="space-y-3">
+              {LANGUAGE_SETTINGS_ENABLED && (
               <Field label={t("Language")}>
                 <Select value={code} onValueChange={(v) => setLanguage(v as LanguageCode)}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
@@ -204,6 +205,7 @@ export const Settings = () => {
                   </SelectContent>
                 </Select>
               </Field>
+              )}
               <Field label={t("Units")}>
                 <Select value={prefsNow.units} onValueChange={(v) => updatePreferences({ units: v as Preferences["units"] })}>
                   <SelectTrigger><SelectValue /></SelectTrigger>

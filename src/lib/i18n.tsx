@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { supabase } from "@/integrations/supabase/client";
+import { translateTexts } from "@/lib/ai";
 import { useLanguage, type LanguageCode } from "@/hooks/use-language";
 
 type Cache = Record<string, string>;
@@ -48,11 +48,8 @@ export const I18nProvider = ({ children }: { children: ReactNode }) => {
     pending.current.clear();
     inflight.current = true;
     try {
-      const { data, error } = await supabase.functions.invoke("translate", {
-        body: { texts: batch, target: code },
-      });
-      if (!error && data?.translations) {
-        const translations: string[] = data.translations;
+      const translations = await translateTexts(batch, code);
+      {
         const next = { ...loadCache(code) };
         batch.forEach((src, i) => { next[src] = translations[i] ?? src; });
         saveCache(code, next);

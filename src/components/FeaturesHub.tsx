@@ -1,3 +1,5 @@
+import { useStore } from "@/lib/store";
+import { isUnderage } from "@/lib/ageSafety";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -205,6 +207,11 @@ const categories: FeatureCategory[] = [
 ];
 
 export const FeaturesHub = () => {
+  const { store } = useStore();
+  const minor = isUnderage(store.profile?.age);
+  // Supplement-and-drug interaction tools are adult-only.
+  const visibleFeatures = (features: FeatureCategory["features"]) =>
+    minor ? features.filter((f) => f.name !== "Supplement Interactions") : features;
   return (
     <div className="space-y-8 animate-fade-up">
       <div>
@@ -234,7 +241,7 @@ export const FeaturesHub = () => {
 
               {/* Features Grid */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2">
-                {category.features.map((feature, fidx) => (
+                {visibleFeatures(category.features).map((feature, fidx) => (
                   <button
                     key={fidx}
                     className="p-3 bg-background/60 hover:bg-background/80 rounded-lg border border-border/50 hover:border-primary/50 transition-all cursor-pointer group text-left w-full active:scale-95"

@@ -1,12 +1,13 @@
-import { useStore, todayKey } from "@/lib/store";
+import { useStore, todayKey, type DailyMetrics } from "@/lib/store";
 import { calcBMI, bmiCategory, calcMacros, hydrationTargetMl } from "@/lib/health";
 import { buildSeries, seriesStats } from "@/lib/stats";
+import { METRIC_LIMITS } from "@/lib/validation";
 import { useUnits, displayWater, kgTo, mlFrom } from "@/lib/units";
 import { MetricCard } from "./MetricCard";
 import { Motivation } from "./Motivation";
+import { AiRecommendations } from "./AiRecommendations";
 import { CoachBrief } from "./CoachBrief";
 import { ProgressCompare } from "./ProgressCompare";
-import { Badges } from "./Badges";
 import { LogToday } from "./LogToday";
 import { Trends } from "./Trends";
 import { MetricStats } from "./MetricStats";
@@ -15,10 +16,10 @@ import { AlertHistory } from "./AlertHistory";
 import { useMetricAlertNotifier } from "@/hooks/use-metric-alert-notifier";
 import { ReadinessCard } from "./ReadinessCard";
 import { InjuryRiskAlert } from "./InjuryRiskAlert";
-
-
 import { PersonalAdvice } from "./PersonalAdvice";
 import { InjuryPrevention } from "./InjuryPrevention";
+import { TodayPlan } from "./TodayPlan";
+import { SeeMore } from "./SeeMore";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Droplets, Moon, Footprints, HeartPulse, Scale, Flame, Dumbbell } from "lucide-react";
@@ -33,7 +34,9 @@ export const Dashboard = () => {
   const glass = imperial ? Math.round(mlFrom(8, units)) : 250;
   const bottle = imperial ? Math.round(mlFrom(16, units)) : 500;
 
-  const today = store.metrics[todayKey()] ?? { date: todayKey(), waterMl: 0, sleepHours: 0, steps: 0, restingHr: 0, mood: 3 };
+  // Only values the user actually logged today. Nothing is filled in with made-up defaults.
+  const today: Partial<DailyMetrics> = store.metrics[todayKey()] ?? {};
+  const waterMl = today.waterMl ?? 0;
 
   const bmi = calcBMI(profile);
   const cat = bmiCategory(bmi);
@@ -57,10 +60,18 @@ export const Dashboard = () => {
   const calStats = seriesStats(calSeries);
   const workoutStats = seriesStats(workoutSeries);
 
-  const addWater = (ml: number) => upsertMetrics(todayKey(), { waterMl: Math.max(0, today.waterMl + ml) });
+  // Water stays between 0 and the daily maximum (10 L), however often the buttons are pressed.
+  const maxWaterMl = METRIC_LIMITS.waterMl.max;
+  const addWater = (ml: number) => upsertMetrics(todayKey(), { waterMl: Math.min(maxWaterMl, Math.max(0, waterMl + ml)) });
 
-  const currentWeight = today.weightKg ?? weightStats.last ?? profile.weightKg;
+  // Weight: today's log, else the last logged day, else the weight from setup (labelled as such).
+  const weightFromSetup = today.weightKg === undefined && weightStats.count === 0;
+  const currentWeight = today.weightKg ?? (weightStats.count > 0 ? weightStats.last : profile.weightKg);
   const currentCalories = today.calories ?? 0;
+  const restingHrToday = today.restingHr ?? 0;
+  const workoutMinToday = store.workouts
+    .filter((w) => w.date === todayKey())
+    .reduce((s, w) => s + w.durationMin, 0);
 
   return (
     <div className="space-y-7 animate-fade-up">
@@ -74,21 +85,15 @@ export const Dashboard = () => {
         <p className="text-sm text-muted-foreground">{new Date().toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" })}</p>
       </div>
 
+      {/* Athlete quote and streak at the very top of the page. */}
       <Motivation />
 
-      <CoachBrief />
+      {/* Essentials first: the plan for today, then readiness, then the numbers. */}
+      <TodayPlan />
 
       <ReadinessCard />
 
       <InjuryRiskAlert />
-
-      <ProgressCompare />
-
-      <PersonalAdvice compact />
-
-      <InjuryPrevention />
-
-      <Badges />
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <MetricCard
@@ -96,7 +101,7 @@ export const Dashboard = () => {
           label="Steps"
           value={today.steps ? today.steps.toLocaleString() : "—"}
           hint={stepsStats.count > 1 ? `7-day avg ${Math.round(stepsStats.avg).toLocaleString()}` : undefined}
-          tone={today.steps >= 8000 ? "good" : today.steps >= 5000 ? "warning" : "default"}
+          tone={today.steps && today.steps >= 8000 ? "good" : today.steps && today.steps >= 5000 ? "warning" : "default"}
           series={stepsSeries}
           trend={stepsStats.trend}
           trendGoodWhen="up"
@@ -107,7 +112,7 @@ export const Dashboard = () => {
           value={today.sleepHours ? today.sleepHours.toString() : "—"}
           unit={today.sleepHours ? "h" : ""}
           hint={sleepStats.count > 1 ? `7-day avg ${sleepStats.avg.toFixed(1)} h` : undefined}
-          tone={today.sleepHours >= 7 ? "good" : today.sleepHours >= 6 ? "warning" : "default"}
+          tone={today.sleepHours && today.sleepHours >= 7 ? "good" : today.sleepHours && today.sleepHours >= 6 ? "warning" : "default"}
           series={sleepSeries}
           trend={sleepStats.trend}
           trendGoodWhen="up"
@@ -115,26 +120,30 @@ export const Dashboard = () => {
         <MetricCard
           icon={Droplets}
           label="Hydration"
-          value={`${displayWater(today.waterMl, units)}`}
+          value={`${displayWater(waterMl, units)}`}
           unit={`/ ${displayWater(hydroTarget, units)} ${labels.water}`}
-          tone={today.waterMl >= hydroTarget ? "good" : today.waterMl >= hydroTarget * 0.5 ? "warning" : "alert"}
+          tone={waterMl >= hydroTarget ? "good" : waterMl >= hydroTarget * 0.5 ? "warning" : "alert"}
           series={waterSeries}
           trend={waterStats.trend}
           trendGoodWhen="up"
         >
-          <Progress value={Math.min(100, (today.waterMl / hydroTarget) * 100)} className="mt-3 h-2" />
+          <Progress value={Math.min(100, (waterMl / hydroTarget) * 100)} className="mt-3 h-2" />
           <div className="flex gap-2 mt-3">
-            <Button size="sm" variant="outline" className="flex-1 h-8 text-xs" onClick={() => addWater(glass)}>{imperial ? "+8 oz" : "+250"}</Button>
-            <Button size="sm" variant="outline" className="flex-1 h-8 text-xs" onClick={() => addWater(bottle)}>{imperial ? "+16 oz" : "+500"}</Button>
-            <Button size="sm" variant="ghost" className="h-8 px-2 text-xs" onClick={() => addWater(-glass)}>−</Button>
+            <Button size="sm" variant="outline" className="flex-1 h-8 text-xs" onClick={() => addWater(glass)} disabled={waterMl + glass > maxWaterMl}>{imperial ? "+8 oz" : "+250"}</Button>
+            <Button size="sm" variant="outline" className="flex-1 h-8 text-xs" onClick={() => addWater(bottle)} disabled={waterMl + bottle > maxWaterMl}>{imperial ? "+16 oz" : "+500"}</Button>
+            <Button size="sm" variant="ghost" className="h-8 px-2 text-xs" onClick={() => addWater(-glass)} aria-label="Remove one glass">−</Button>
           </div>
         </MetricCard>
         <MetricCard
           icon={HeartPulse}
           label="Resting HR"
-          value={today.restingHr ? today.restingHr.toString() : hrStats.last ? Math.round(hrStats.last).toString() : "—"}
-          unit={today.restingHr || hrStats.last ? "bpm" : ""}
-          hint={hrStats.count > 1 ? `7-day avg ${Math.round(hrStats.avg)} bpm` : undefined}
+          value={restingHrToday ? restingHrToday.toString() : "—"}
+          unit={restingHrToday ? "bpm" : ""}
+          hint={
+            restingHrToday
+              ? hrStats.count > 1 ? `7-day avg ${Math.round(hrStats.avg)} bpm` : undefined
+              : hrStats.count > 0 ? `Last logged ${Math.round(hrStats.last)} bpm` : "Not logged yet"
+          }
           series={hrSeries}
           trend={hrStats.trend}
           trendGoodWhen="down"
@@ -154,7 +163,7 @@ export const Dashboard = () => {
           label="Weight"
           value={kgTo(currentWeight, units).toFixed(1)}
           unit={labels.weight}
-          hint={`BMI ${bmi.toFixed(1)} · ${cat.label}`}
+          hint={weightFromSetup ? `From setup · BMI ${bmi.toFixed(1)}` : `BMI ${bmi.toFixed(1)} · ${cat.label}`}
           tone={cat.tone === "good" ? "good" : cat.tone === "warning" ? "warning" : "alert"}
           series={weightSeries}
           trend={weightStats.trend}
@@ -163,10 +172,10 @@ export const Dashboard = () => {
         <MetricCard
           icon={Dumbbell}
           label="Workout min"
-          value={workoutStats.last ? Math.round(workoutStats.last).toString() : "—"}
-          unit={workoutStats.last ? "today" : ""}
+          value={workoutMinToday ? Math.round(workoutMinToday).toString() : "—"}
+          unit={workoutMinToday ? "today" : ""}
           hint={workoutStats.count > 1 ? `7-day total ${Math.round(workoutStats.avg * workoutStats.count)} min` : "Log a session"}
-          tone={workoutStats.last ? "good" : "default"}
+          tone={workoutMinToday ? "good" : "default"}
           series={workoutSeries}
           trend={workoutStats.trend}
           trendGoodWhen="up"
@@ -174,17 +183,23 @@ export const Dashboard = () => {
       </div>
 
       {/* Remount on unit change so typed values aren't saved in the wrong units. */}
-      <LogToday key={units} />
+      <div id="log-today" className="scroll-mt-24">
+        <LogToday key={units} />
+      </div>
 
-      <MetricAlerts />
+      <AiRecommendations />
 
-      <AlertHistory />
-
-      <MetricStats />
-
-
-      <Trends />
-
+      {/* Everything else is one tap away, so the page stays short on a phone. */}
+      <SeeMore label="More for today" hint="Coach tips, personal plan, trends and alerts">
+        <CoachBrief />
+        <ProgressCompare />
+        <PersonalAdvice compact />
+        <InjuryPrevention />
+        <MetricAlerts />
+        <AlertHistory />
+        <MetricStats />
+        <Trends />
+      </SeeMore>
     </div>
   );
 };

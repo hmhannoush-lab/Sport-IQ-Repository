@@ -43,14 +43,14 @@ export function buildSeries(
     const k = dayKey(d);
     let value: number | null = null;
     if (key === "workouts") {
-      const c = workouts.filter((w) => w.date === k).reduce((s, w) => s + w.durationMin, 0);
-      value = c;
+      // A day with no sessions is "not logged", not a 0-minute day.
+      const sessions = workouts.filter((w) => w.date === k);
+      value = sessions.length ? sessions.reduce((s, w) => s + w.durationMin, 0) : null;
     } else {
       const m = metrics[k];
       const raw = m ? (m[key as keyof DailyMetrics] as number | undefined) : undefined;
-      value = typeof raw === "number" && !Number.isNaN(raw) && raw !== 0 ? raw : raw === 0 ? 0 : null;
-      // For booleans-of-presence (water/steps), treat 0 as null so charts skip
-      if ((key === "waterMl" || key === "steps" || key === "sleepHours") && raw === 0) value = null;
+      // Zero means "not logged" for every metric: a 0 is never a real reading here.
+      value = typeof raw === "number" && Number.isFinite(raw) && raw > 0 ? raw : null;
     }
     out.push({
       date: k,

@@ -1,18 +1,5 @@
-import squatVid from "../../public/exercises/squat.mp4.asset.json";
-import pushupVid from "../../public/exercises/pushup.mp4.asset.json";
-import rdlVid from "../../public/exercises/rdl.mp4.asset.json";
-import rowVid from "../../public/exercises/row.mp4.asset.json";
-import plankVid from "../../public/exercises/plank.mp4.asset.json";
-import lungeVid from "../../public/exercises/lunge.mp4.asset.json";
-import gobletSquatVid from "../../public/exercises/goblet-squat.mp4.asset.json";
-import gluteBridgeVid from "../../public/exercises/glute-bridge.mp4.asset.json";
-import shoulderPressVid from "../../public/exercises/shoulder-press.mp4.asset.json";
-import calfRaiseVid from "../../public/exercises/calf-raise.mp4.asset.json";
-import deadBugVid from "../../public/exercises/dead-bug.mp4.asset.json";
-import birdDogVid from "../../public/exercises/bird-dog.mp4.asset.json";
-import walkVid from "../../public/exercises/walk.mp4.asset.json";
-import catCowVid from "../../public/exercises/cat-cow.mp4.asset.json";
-import wgsVid from "../../public/exercises/world-greatest-stretch.mp4.asset.json";
+/** Form-demo clips live in public/exercises/<name>.mp4 and are served from the site root. */
+const exerciseVideo = (name: string) => `${import.meta.env.BASE_URL}exercises/${name}.mp4`;
 
 export type ExerciseCategory = "Lower body" | "Upper body" | "Core" | "Cardio" | "Mobility";
 export type ExerciseLevel = "Beginner" | "Intermediate" | "Advanced";
@@ -63,7 +50,7 @@ export const EXERCISES: Exercise[] = [
     name: "Bodyweight squat",
     category: "Lower body",
     level: "Beginner",
-    videoUrl: squatVid.url,
+    videoUrl: exerciseVideo("squat"),
     muscles: ["Quads", "Glutes", "Adductors", "Core", "Spinal erectors"],
     equipment: "None",
     defaultSets: "3 × 10–15",
@@ -111,7 +98,7 @@ export const EXERCISES: Exercise[] = [
     name: "Push-up",
     category: "Upper body",
     level: "Beginner",
-    videoUrl: pushupVid.url,
+    videoUrl: exerciseVideo("pushup"),
     muscles: ["Pecs", "Anterior delts", "Triceps", "Serratus anterior", "Core"],
     equipment: "None",
     defaultSets: "3 × 8–12",
@@ -159,7 +146,7 @@ export const EXERCISES: Exercise[] = [
     name: "Romanian deadlift",
     category: "Lower body",
     level: "Intermediate",
-    videoUrl: rdlVid.url,
+    videoUrl: exerciseVideo("rdl"),
     muscles: ["Hamstrings", "Glutes", "Spinal erectors", "Lats"],
     equipment: "Barbell or dumbbells",
     defaultSets: "3 × 8–10",
@@ -207,7 +194,7 @@ export const EXERCISES: Exercise[] = [
     name: "Bent-over row",
     category: "Upper body",
     level: "Intermediate",
-    videoUrl: rowVid.url,
+    videoUrl: exerciseVideo("row"),
     muscles: ["Lats", "Rhomboids", "Mid-traps", "Rear delts", "Biceps"],
     equipment: "Dumbbells or barbell",
     defaultSets: "3 × 10",
@@ -254,7 +241,7 @@ export const EXERCISES: Exercise[] = [
     name: "Forearm plank",
     category: "Core",
     level: "Beginner",
-    videoUrl: plankVid.url,
+    videoUrl: exerciseVideo("plank"),
     muscles: ["Transverse abdominis", "Rectus abdominis", "Obliques", "Glutes", "Serratus"],
     equipment: "None",
     defaultSets: "3 × 30–60 s",
@@ -302,7 +289,7 @@ export const EXERCISES: Exercise[] = [
     name: "Walking lunge",
     category: "Lower body",
     level: "Beginner",
-    videoUrl: lungeVid.url,
+    videoUrl: exerciseVideo("lunge"),
     muscles: ["Quads", "Glutes", "Hamstrings", "Adductors", "Calves"],
     equipment: "Optional dumbbells",
     defaultSets: "3 × 8 / leg",
@@ -350,7 +337,7 @@ export const EXERCISES: Exercise[] = [
     name: "Goblet squat",
     category: "Lower body",
     level: "Beginner",
-    videoUrl: gobletSquatVid.url,
+    videoUrl: exerciseVideo("goblet-squat"),
     muscles: ["Quads", "Glutes", "Adductors", "Upper back", "Core"],
     equipment: "Kettlebell or dumbbell",
     defaultSets: "3 × 10",
@@ -396,7 +383,7 @@ export const EXERCISES: Exercise[] = [
     name: "Glute bridge",
     category: "Lower body",
     level: "Beginner",
-    videoUrl: gluteBridgeVid.url,
+    videoUrl: exerciseVideo("glute-bridge"),
     muscles: ["Glute max", "Hamstrings", "Core"],
     equipment: "None",
     defaultSets: "3 × 12–15",
@@ -442,7 +429,7 @@ export const EXERCISES: Exercise[] = [
     name: "Dumbbell shoulder press",
     category: "Upper body",
     level: "Intermediate",
-    videoUrl: shoulderPressVid.url,
+    videoUrl: exerciseVideo("shoulder-press"),
     muscles: ["Anterior & medial delts", "Triceps", "Upper traps", "Serratus", "Core"],
     equipment: "Dumbbells",
     defaultSets: "3 × 8",
@@ -489,7 +476,7 @@ export const EXERCISES: Exercise[] = [
     name: "Calf raise",
     category: "Lower body",
     level: "Beginner",
-    videoUrl: calfRaiseVid.url,
+    videoUrl: exerciseVideo("calf-raise"),
     muscles: ["Gastrocnemius", "Soleus", "Tibialis posterior"],
     equipment: "None (optional step)",
     defaultSets: "3 × 15",
@@ -535,7 +522,7 @@ export const EXERCISES: Exercise[] = [
     name: "Dead bug",
     category: "Core",
     level: "Beginner",
-    videoUrl: deadBugVid.url,
+    videoUrl: exerciseVideo("dead-bug"),
     muscles: ["Transverse abdominis", "Rectus abdominis", "Hip flexors"],
     equipment: "None",
     defaultSets: "3 × 10 / side",
@@ -582,7 +569,7 @@ export const EXERCISES: Exercise[] = [
     name: "Bird dog",
     category: "Core",
     level: "Beginner",
-    videoUrl: birdDogVid.url,
+    videoUrl: exerciseVideo("bird-dog"),
     muscles: ["Multifidus", "Obliques", "Glute max", "Shoulder stabilisers"],
     equipment: "None",
     defaultSets: "3 × 10 / side",
@@ -629,7 +616,7 @@ export const EXERCISES: Exercise[] = [
     name: "Brisk walk",
     category: "Cardio",
     level: "Beginner",
-    videoUrl: walkVid.url,
+    videoUrl: exerciseVideo("walk"),
     muscles: ["Whole body", "Cardiovascular system", "Mitochondria"],
     equipment: "None",
     defaultSets: "20–40 min",
@@ -677,7 +664,7 @@ export const EXERCISES: Exercise[] = [
     name: "Cat-cow",
     category: "Mobility",
     level: "Beginner",
-    videoUrl: catCowVid.url,
+    videoUrl: exerciseVideo("cat-cow"),
     muscles: ["Spine (segment by segment)", "Deep core", "Shoulders"],
     equipment: "Mat",
     defaultSets: "1 × 10 reps",
@@ -723,7 +710,7 @@ export const EXERCISES: Exercise[] = [
     name: "World's greatest stretch",
     category: "Mobility",
     level: "Intermediate",
-    videoUrl: wgsVid.url,
+    videoUrl: exerciseVideo("world-greatest-stretch"),
     muscles: ["Hip flexors", "Adductors", "Hamstrings", "T-spine", "Shoulders"],
     equipment: "None",
     defaultSets: "1 × 5 / side",

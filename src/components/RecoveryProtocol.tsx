@@ -1,4 +1,6 @@
 import { useStore } from "@/lib/store";
+import { byAge } from "@/lib/ageSafety";
+import { resolveTodaySignals } from "@/lib/todaySignals";
 import { Card } from "@/components/ui/card";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Badge } from "@/components/ui/badge";
@@ -21,10 +23,14 @@ interface Block {
  */
 export const RecoveryProtocol = () => {
   const { store } = useStore();
-  const latest = store.fatigue[0];
-  const sore = latest?.soreness ?? [];
-  const fatigue = latest?.fatigueLevel ?? 4;
-  const sleepQ = latest?.sleepQuality ?? 3;
+  const signals = resolveTodaySignals(store);
+  const age = store.profile?.age;
+  const sore = signals.soreZones;
+  // Only values logged today drive the advice. A missing value is never replaced with a guess.
+  const fatigue = signals.fatigue;
+  const sleepQ = signals.sleepQuality;
+  const lowSleep = sleepQ !== null && sleepQ <= 2;
+  const highFatigue = (min: number) => fatigue !== null && fatigue >= min;
 
   const lowerSore = sore.some((s) => ["Hips", "Quads", "Hamstrings", "Calves", "Knees", "Ankles"].includes(s));
   const upperSore = sore.some((s) => ["Neck", "Shoulders", "Back", "Chest", "Arms", "Core"].includes(s));
@@ -34,18 +40,22 @@ export const RecoveryProtocol = () => {
       id: "sleep",
       icon: Moon,
       title: "Sleep — your #1 recovery tool",
-      tag: sleepQ <= 2 ? "Priority tonight" : "Daily ritual",
+      tag: lowSleep ? "Priority tonight" : "Daily ritual",
       summary: "Deep & REM sleep drive muscle repair, hormone balance and cognitive recovery.",
       duration: "8-h window",
       steps: [
         "Fix wake time first — keep it within 30 min, every day, weekends included.",
-        "Stop caffeine 8–10 h before bed; limit alcohol (it slashes REM by ~25 %).",
+        byAge(
+          age,
+          "Stop caffeine 8–10 h before bed; limit alcohol (it slashes REM by ~25 %).",
+          "Stop caffeine 8–10 h before bed; keep the last hour screen-free and calm.",
+        ),
         "Dim overhead lights 90 min before bed; switch to warm/lamp light only.",
         "Cool the bedroom to 18–19 °C (65–67 °F) — drives core-temp drop needed for sleep onset.",
         "10 min wind-down: shower, light reading, journal — no doom-scrolling in bed.",
         "If awake >20 min, get up, sit in dim light until sleepy, then return.",
       ],
-      tip: sleepQ <= 2
+      tip: lowSleep
         ? "Your last sleep score was low — protect tonight: no screens after 21:30 and lights out by 22:30."
         : "Aim to be in bed 30 min before your target sleep time so you actually fall asleep on schedule.",
     },
@@ -53,7 +63,7 @@ export const RecoveryProtocol = () => {
       id: "breathing",
       icon: Wind,
       title: "Down-regulate your nervous system",
-      tag: fatigue >= 6 ? "Do twice today" : "Once today",
+      tag: highFatigue(6) ? "Do twice today" : "Once today",
       summary: "Slow nasal breathing flips you out of fight-or-flight and accelerates physical recovery.",
       duration: "5–10 min",
       steps: [
@@ -122,7 +132,7 @@ export const RecoveryProtocol = () => {
       id: "active",
       icon: Footprints,
       title: "Active recovery movement",
-      tag: fatigue >= 7 ? "Keep it gentle" : "Easy intent",
+      tag: highFatigue(7) ? "Keep it gentle" : "Easy intent",
       summary: "Light blood flow clears metabolites and beats sitting still all day.",
       duration: "20–40 min",
       steps: [
@@ -162,7 +172,11 @@ export const RecoveryProtocol = () => {
         "Anti-inflammatory boosters: tart cherry juice, turmeric+pepper, omega-3 (fatty fish 2×/week).",
         "Magnesium-rich evening snack (pumpkin seeds, dark chocolate) supports sleep depth.",
       ],
-      tip: "Alcohol in the 3 h post-workout cuts protein synthesis ~30 %. Save it for non-training days.",
+      tip: byAge(
+        age,
+        "Alcohol in the 3 h post-workout cuts protein synthesis ~30 %. Save it for non-training days.",
+        "Within 2 h after training, pair protein with carbs and fluids to rebuild faster.",
+      ),
     },
   ];
 

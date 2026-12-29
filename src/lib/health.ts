@@ -1,5 +1,6 @@
 import { Profile, Lifestyle, FatigueEntry, Workout, DailyMetrics, SportPractice } from "./store";
 import { SPORTS, SportInfo } from "./sports";
+import { safeText } from "./ageSafety";
 import { substituteForAllergies, ALLERGEN_MAP } from "./allergies";
 
 
@@ -209,7 +210,8 @@ export function dietGuidance(
   // Sport-specific nutrition (one bullet per selected sport, capped at 4)
   const infos = getSelectedSports(sports).slice(0, 4);
   for (const info of infos) {
-    if (info.nutrition[0]) tips.push(`${info.emoji} ${info.name}: ${info.nutrition[0]}`);
+    const sportTip = safeText(info.nutrition[0], p.age);
+    if (sportTip) tips.push(`${info.emoji} ${info.name}: ${sportTip}`);
   }
   return tips;
 }

@@ -178,7 +178,7 @@ export const MetricHistoryCharts = () => {
             <p className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground mb-2">Daily</p>
             <div className="h-52 w-full">
               <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={daily.map((d) => ({ ...d, fatigue: d.fatigue ?? undefined, injury: d.injury ?? undefined }))} margin={{ top: 8, right: 8, bottom: 0, left: -24 }}>
+                <LineChart data={daily.map((d) => ({ ...d, fatigue: d.fatigue ?? undefined, injury: d.injury ?? undefined }))} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
                   <CartesianGrid strokeDasharray="2 4" stroke="hsl(var(--border))" opacity={0.4} vertical={false} />
                   <XAxis dataKey="label" tick={{ fontSize: 10, fill: "hsl(var(--muted-foreground))" }} tickLine={false} axisLine={false} minTickGap={20} />
                   <YAxis domain={[0, 10]} tick={{ fontSize: 10, fill: "hsl(var(--muted-foreground))" }} tickLine={false} axisLine={false} width={32} />
@@ -238,7 +238,7 @@ const SummaryChart = ({ title, data }: { title: string; data: { label: string; f
         <div className="h-full flex items-center justify-center text-xs text-muted-foreground">No data</div>
       ) : (
         <ResponsiveContainer width="100%" height="100%">
-          <BarChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: -24 }}>
+          <BarChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
             <CartesianGrid strokeDasharray="2 4" stroke="hsl(var(--border))" opacity={0.4} vertical={false} />
             <XAxis dataKey="label" tick={{ fontSize: 10, fill: "hsl(var(--muted-foreground))" }} tickLine={false} axisLine={false} />
             <YAxis domain={[0, 10]} tick={{ fontSize: 10, fill: "hsl(var(--muted-foreground))" }} tickLine={false} axisLine={false} width={32} />
