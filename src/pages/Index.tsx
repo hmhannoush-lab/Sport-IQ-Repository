@@ -45,6 +45,7 @@ import {
 import { VideoFormAnalyzerFull } from "@/components/VideoFormAnalyzerFull";
 import { GoalWorkoutMapperFull } from "@/components/GoalWorkoutMapperFull";
 import { FeaturesHub } from "@/components/FeaturesHub";
+import { useBadgeUnlockNotifier } from "@/hooks/use-badge-unlock-notifier";
 
 type Tab = "dashboard" | "insights" | "coach" | "diet" | "fatigue" | "workouts" | "sports" | "prevention" | "friends" | "sources" | "features-hub" | "mental" | "sleep" | "skills" | "carbon" | "live-competition" | "achievements" | FeatureTab;
 
@@ -209,6 +210,8 @@ const Index = () => {
   }, []);
 
   useMorningReminder();
+  // App-wide so a badge earned on any screen (logging, workouts) is announced right away.
+  useBadgeUnlockNotifier();
 
   if (!store.profile) return <Onboarding />;
   if (editing) return <Onboarding onClose={() => setEditing(false)} />;

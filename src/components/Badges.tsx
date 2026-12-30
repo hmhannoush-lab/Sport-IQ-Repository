@@ -5,7 +5,6 @@ import { Progress } from "@/components/ui/progress";
 import { Button } from "@/components/ui/button";
 import { useStore } from "@/lib/store";
 import { computeBadges } from "@/lib/badges";
-import { useBadgeUnlockNotifier } from "@/hooks/use-badge-unlock-notifier";
 import { Check, Lock, Award, Bell, BellOff } from "lucide-react";
 import {
   notificationsSupported,
@@ -17,7 +16,6 @@ import {
 
 export const Badges = () => {
   const { store } = useStore();
-  useBadgeUnlockNotifier();
   const badges = computeBadges(store.profile, store.metrics, store.workouts);
   const earned = badges.filter((b) => b.achieved).length;
 

@@ -87,24 +87,81 @@ export async function streamCoachReply(
     message = [...earlier.parts.map((p) => ("text" in p ? p.text : "")), last.content].filter(Boolean).join("\n\n");
   }
 
-  const gm = getGenerativeModel(ai, { model, systemInstruction: coachSystemPrompt(context) });
-  const chat = gm.startChat({ history });
-  const result = await chat.sendMessageStream(message);
-  let acc = "";
-  for await (const chunk of result.stream) {
-    let piece = "";
+  // The free Gemini tier is sometimes overloaded (HTTP 429) or slow to start. Try the chosen
+  // model first, then the backups, moving on when one fails or stays silent too long.
+  const models = [model, ...COACH_BACKUP_MODELS.filter((m) => m !== model)];
+  let lastError: unknown = null;
+  for (const m of models) {
     try {
-      piece = chunk.text();
-    } catch {
-      /* a chunk with no text (e.g. safety metadata) */
-    }
-    if (piece) {
-      acc += piece;
-      onText?.(acc);
+      return await streamFromModel(ai, m, coachSystemPrompt(context), history, message, onText);
+    } catch (e) {
+      if (e instanceof PartialReplyError) return e.partial; // keep what the user already saw
+      lastError = e;
     }
   }
-  if (!acc.trim()) throw new Error("empty-reply");
-  return acc;
+  throw lastError instanceof Error ? lastError : new Error("ai-unavailable");
+}
+
+/** Models tried, in order, when the chosen one is unavailable. */
+// gemini-3.5-flash-lite is left out: its streamed replies failed to parse in testing (Dec 2026).
+const COACH_BACKUP_MODELS = ["gemini-3.8-flash", "gemini-3.5-flash", DEFAULT_COACH_MODEL];
+/** How long to wait for the first words before trying the next model. */
+const FIRST_CHUNK_TIMEOUT_MS = 25_000;
+/** Longest a whole reply may take. */
+const TOTAL_TIMEOUT_MS = 120_000;
+
+/** Thrown when a reply breaks after some text was shown; carries that text with a note. */
+class PartialReplyError extends Error {
+  constructor(public partial: string) {
+    super("partial-reply");
+  }
+}
+
+async function streamFromModel(
+  ai: AI,
+  model: string,
+  systemInstruction: string,
+  history: Content[],
+  message: string,
+  onText?: (soFar: string) => void,
+): Promise<string> {
+  const controller = new AbortController();
+  let firstTimer: ReturnType<typeof setTimeout> | undefined = setTimeout(() => controller.abort(), FIRST_CHUNK_TIMEOUT_MS);
+  const totalTimer = setTimeout(() => controller.abort(), TOTAL_TIMEOUT_MS);
+  let acc = "";
+  try {
+    const gm = getGenerativeModel(ai, { model, systemInstruction });
+    const chat = gm.startChat({ history });
+    const result = await chat.sendMessageStream(message, { signal: controller.signal });
+    for await (const chunk of result.stream) {
+      let piece = "";
+      try {
+        piece = chunk.text();
+      } catch {
+        /* a chunk with no text (e.g. safety metadata) */
+      }
+      if (piece) {
+        if (firstTimer) {
+          clearTimeout(firstTimer);
+          firstTimer = undefined;
+        }
+        acc += piece;
+        onText?.(acc);
+      }
+    }
+    if (!acc.trim()) throw new Error("empty-reply");
+    return acc;
+  } catch (e) {
+    if (acc.trim().length > 80) {
+      const partial = `${acc}\n\n_The AI reply was cut off before it finished. Ask again for the rest._`;
+      onText?.(partial);
+      throw new PartialReplyError(partial);
+    }
+    throw e;
+  } finally {
+    if (firstTimer) clearTimeout(firstTimer);
+    clearTimeout(totalTimer);
+  }
 }
 
 const LANG_NAMES: Record<string, string> = {

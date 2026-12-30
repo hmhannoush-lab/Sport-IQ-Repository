@@ -9,7 +9,6 @@ import { Sparkles, Send, Loader2, Trash2, BookOpen, ExternalLink, FileText, File
 import { downloadBibliographyCsv, printBibliographyPdf } from "@/lib/bibliography";
 import { NUTRITION_SOURCES, TRAINING_SOURCES, getRecoveryCitations } from "@/lib/evidence";
 import { TournamentPlanner } from "@/components/TournamentPlanner";
-import { toast } from "@/hooks/use-toast";
 import { buildContext } from "@/lib/coachContext";
 import { isAiConfigured, streamCoachReply } from "@/lib/ai";
 import { offlineCoachReply } from "@/lib/offlineCoach";
@@ -109,7 +108,8 @@ export const Coach = () => {
     // Answers with built-in guidance when the AI can't be used. If a partial reply already
     // streamed in, it is replaced rather than duplicated.
     const answerOffline = () => {
-      const reply = offlineCoachReply(trimmed, store);
+      const reason = typeof navigator !== "undefined" && !navigator.onLine ? "offline" : "unavailable";
+      const reply = offlineCoachReply(trimmed, store, reason);
       setMessages((m) => {
         const last = m[m.length - 1];
         return last?.role === "assistant" ? [...m.slice(0, -1), { role: "assistant", content: reply }] : [...m, { role: "assistant", content: reply }];
@@ -138,10 +138,6 @@ export const Coach = () => {
       // No connection, AI Logic not enabled, quota reached or a dropped stream:
       // answer from built-in guidance so the coach still responds.
       answerOffline();
-      toast({
-        title: typeof navigator !== "undefined" && !navigator.onLine ? "Coach is offline" : "AI coach unavailable",
-        description: "Showing built-in guidance. Try again later for personalised AI coaching.",
-      });
     } finally {
       setLoading(false);
     }

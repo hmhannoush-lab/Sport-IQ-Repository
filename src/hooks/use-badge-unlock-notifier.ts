@@ -122,7 +122,8 @@ export function useBadgeUnlockNotifier() {
         description: message,
         duration: 6000,
       });
-      sendBadgeNotification(`${b.icon}  Badge unlocked: ${title}`, message);
+      // `title` already reads "<Badge> unlocked", so no extra prefix.
+      sendBadgeNotification(`${b.icon} ${title}`, message);
       seen.add(b.id);
     }
     saveSeen(seen);

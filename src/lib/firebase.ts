@@ -1,7 +1,7 @@
 import { initializeApp, type FirebaseApp } from "firebase/app";
 import { getAuth, Auth } from "firebase/auth";
 import { getFirestore, Firestore } from "firebase/firestore";
-import { initializeAppCheck, ReCaptchaEnterpriseProvider } from "firebase/app-check";
+import { CustomProvider, initializeAppCheck, ReCaptchaEnterpriseProvider } from "firebase/app-check";
 
 declare global {
   // eslint-disable-next-line no-var
@@ -37,12 +37,17 @@ try {
   // instead: register the token printed in the browser console under
   // Firebase console > App Check > Apps > Manage debug tokens.
   const appCheckSiteKey = import.meta.env.VITE_RECAPTCHA_ENTERPRISE_SITE_KEY;
-  if (appCheckSiteKey) {
+  const appCheckDebugToken = import.meta.env.DEV ? import.meta.env.VITE_APPCHECK_DEBUG_TOKEN : undefined;
+  if (appCheckSiteKey || appCheckDebugToken) {
     if (import.meta.env.DEV) {
-      globalThis.FIREBASE_APPCHECK_DEBUG_TOKEN = import.meta.env.VITE_APPCHECK_DEBUG_TOKEN || true;
+      globalThis.FIREBASE_APPCHECK_DEBUG_TOKEN = appCheckDebugToken || true;
     }
     initializeAppCheck(app, {
-      provider: new ReCaptchaEnterpriseProvider(appCheckSiteKey),
+      // With a debug token and no site key (local development), the SDK uses the debug
+      // token and never calls this provider.
+      provider: appCheckSiteKey
+        ? new ReCaptchaEnterpriseProvider(appCheckSiteKey)
+        : new CustomProvider({ getToken: () => Promise.reject(new Error("App Check debug mode only")) }),
       isTokenAutoRefreshEnabled: true,
     });
   }

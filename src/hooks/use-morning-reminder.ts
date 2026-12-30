@@ -43,13 +43,17 @@ export function useMorningReminder() {
         const loggedToday =
           store.metrics[today] !== undefined ||
           store.fatigue.some((f) => f.date === today);
-        if (!loggedToday && notificationsEnabled()) {
+        // Today counts as handled only once the user has logged or the reminder was actually
+        // shown. Otherwise turning notifications on later today would skip today's reminder.
+        if (loggedToday) {
+          try { localStorage.setItem(FIRED_KEY, today); } catch { /* ignore */ }
+        } else if (notificationsEnabled()) {
           sendBadgeNotification(
             "Good morning ☀️",
             reminderMessage(style),
           );
+          try { localStorage.setItem(FIRED_KEY, today); } catch { /* ignore */ }
         }
-        try { localStorage.setItem(FIRED_KEY, today); } catch { /* ignore */ }
       } else {
         // Schedule for exact reminder time
         const ms = target.getTime() - now.getTime();

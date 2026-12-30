@@ -54,8 +54,8 @@ export function sendBadgeNotification(title: string, body: string, icon?: string
   try {
     const n = new Notification(title, {
       body,
-      icon: icon ?? "/placeholder.svg",
-      badge: "/placeholder.svg",
+      icon: icon ?? "/icon-192.png",
+      badge: "/icon-192.png",
       tag: "vital-badge-unlock",
       silent: false,
     });
